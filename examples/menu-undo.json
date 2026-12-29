@@ -1,0 +1,14 @@
+{ "schema": 2, "revision": 1, "writer": "hand (examples/menu-undo.json)",
+  "menus": {
+    "default": { "nodes": [
+      { "id": "back", "kind": "branch", "label": "Back", "ring": { "nodes": [
+        { "id": "back-app", "kind": "leaf", "label": "Previous app", "action": { "type": "backToApp" } },
+        { "id": "back-unhide", "kind": "leaf", "label": "Unhide", "action": { "type": "unhideLast" } },
+        { "id": "back-reopen", "kind": "leaf", "label": "Reopen", "action": { "type": "reopenLastQuit" } } ] } },
+      { "id": "dock-1", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 1 } } },
+      { "id": "hide", "kind": "leaf", "label": "Hide", "action": { "type": "hide" } },
+      { "id": "more", "kind": "branch", "label": "More", "ring": { "nodes": [
+        { "id": "reveal", "kind": "leaf", "label": "Reveal", "action": { "type": "reveal" } },
+        { "id": "quit", "kind": "leaf", "label": "Quit", "action": { "type": "quit" } },
+        { "id": "more-2", "kind": "empty" },
+        { "id": "more-3", "kind": "empty" } ] } } ] } } }

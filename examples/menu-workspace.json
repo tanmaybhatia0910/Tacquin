@@ -1,0 +1,17 @@
+{ "schema": 2, "revision": 1, "writer": "hand (examples/menu-workspace.json)",
+  "menus": {
+    "default": { "nodes": [
+      { "id": "work", "kind": "branch", "label": "Work", "ring": { "nodes": [
+        { "id": "code", "kind": "leaf", "label": "Code", "action": { "type": "openSet", "items": [
+          { "app": "com.apple.dt.Xcode" },
+          { "url": "https://developer.apple.com/documentation/" },
+          { "path": "~/Documents" } ] } },
+        { "id": "write", "kind": "leaf", "label": "Write", "action": { "type": "openSet", "items": [
+          { "app": "com.apple.TextEdit" },
+          { "path": "~/Desktop" },
+          { "url": "https://www.apple.com/" } ] } },
+        { "id": "docs", "kind": "leaf", "label": "Docs", "action": { "type": "openURL", "url": "https://developer.apple.com/" } },
+        { "id": "work-empty", "kind": "empty" } ] } },
+      { "id": "dock-1", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 1 } } },
+      { "id": "hide", "kind": "leaf", "label": "Hide", "action": { "type": "hide" } },
+      { "id": "dock-2", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 2 } } } ] } } }

@@ -1,0 +1,15 @@
+{ "schema": 2, "revision": 1, "writer": "hand (examples/menu-snap.json)",
+  "menus": {
+    "default": { "nodes": [
+      { "id": "snap", "kind": "branch", "label": "Windows", "ring": { "source": "snap", "count": 8, "start": 1 } },
+      { "id": "dock-1", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 1 } } },
+      { "id": "apps", "kind": "branch", "label": "Apps", "ring": { "source": "dock", "count": 8, "start": 5 } },
+      { "id": "dock-2", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 2 } } },
+      { "id": "hide", "kind": "leaf", "label": "Hide", "action": { "type": "hide" } },
+      { "id": "dock-3", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 3 } } },
+      { "id": "snap-more", "kind": "branch", "label": "More", "ring": { "nodes": [
+        { "id": "maximize", "kind": "leaf", "action": { "type": "snapWindow", "to": "maximize" } },
+        { "id": "next-display", "kind": "leaf", "action": { "type": "snapWindow", "to": "nextDisplay" } },
+        { "id": "center", "kind": "leaf", "action": { "type": "snapWindow", "to": "center" } },
+        { "id": "restore", "kind": "leaf", "action": { "type": "snapWindow", "to": "restore" } } ] } },
+      { "id": "dock-4", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 4 } } } ] } } }

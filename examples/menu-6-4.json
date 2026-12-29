@@ -1,0 +1,15 @@
+{ "schema": 1, "revision": 1, "writer": "hand (examples/menu-6-4.json, docs/18 M6)",
+  "menu": { "nodes": [
+    { "id": "dock-1", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 1 } } },
+    { "id": "web", "kind": "branch", "label": "Web", "ring": { "nodes": [
+        { "id": "apple", "kind": "leaf", "label": "Apple", "action": { "type": "openURL", "url": "https://www.apple.com" } },
+        { "id": "dev", "kind": "branch", "label": "Dev", "ring": { "nodes": [
+            { "id": "swift", "kind": "leaf", "label": "Swift", "action": { "type": "openURL", "url": "https://www.swift.org" } },
+            { "id": "apple-dev", "kind": "leaf", "label": "Apple Dev", "action": { "type": "openURL", "url": "https://developer.apple.com" } },
+            { "id": "apps-folder", "kind": "leaf", "label": "Apps folder", "action": { "type": "openFile", "path": "/Applications" } } ] } },
+        { "id": "wiki", "kind": "leaf", "label": "Wikipedia", "action": { "type": "openURL", "url": "https://en.wikipedia.org" } },
+        { "id": "shared", "kind": "leaf", "label": "Shared", "action": { "type": "openFile", "path": "/Users/Shared" } } ] } },
+    { "id": "safari", "kind": "leaf", "label": "Safari", "action": { "type": "openApp", "app": { "bundleID": "com.apple.Safari" } } },
+    { "id": "dock-2", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 2 } } },
+    { "id": "notes", "kind": "leaf", "label": "Notes", "action": { "type": "openApp", "app": { "bundleID": "com.apple.Notes" } } },
+    { "id": "dock-3", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 3 } } } ] } }

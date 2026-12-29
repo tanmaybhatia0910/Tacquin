@@ -1,0 +1,55 @@
+{ "schema": 2, "revision": 1, "writer": "hand (examples/menu-per-app.json)",
+  "apps": [
+    { "bundleID": "com.apple.dt.Xcode", "menu": "dev" },
+    { "bundleID": "com.microsoft.VSCode", "menu": "dev" },
+    { "prefix": "com.jetbrains.", "menu": "dev" },
+    { "bundleID": "com.apple.Safari", "menu": "web" },
+    { "bundleID": "com.google.Chrome", "menu": "web" },
+    { "bundleID": "org.mozilla.firefox", "menu": "web" } ],
+  "rings": {
+    "windows": { "nodes": [
+      { "id": "win-1", "kind": "leaf", "action": { "type": "raiseWindow", "index": 1 } },
+      { "id": "win-2", "kind": "leaf", "action": { "type": "raiseWindow", "index": 2 } },
+      { "id": "win-3", "kind": "leaf", "action": { "type": "raiseWindow", "index": 3 } },
+      { "id": "win-4", "kind": "leaf", "action": { "type": "raiseWindow", "index": 4 } },
+      { "id": "win-5", "kind": "leaf", "action": { "type": "raiseWindow", "index": 5 } },
+      { "id": "win-6", "kind": "leaf", "action": { "type": "raiseWindow", "index": 6 } } ] },
+    "more": { "nodes": [
+      { "id": "reveal", "kind": "leaf", "label": "Reveal", "action": { "type": "reveal" } },
+      { "id": "more-1", "kind": "empty" },
+      { "id": "quit", "kind": "leaf", "label": "Quit", "action": { "type": "quit" } },
+      { "id": "more-3", "kind": "empty" } ] } },
+  "menus": {
+    "default": { "nodes": [
+      { "id": "windows", "kind": "branch", "label": "Windows", "use": "windows" },
+      { "id": "dock-1", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 1 } } },
+      { "id": "dock-2", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 2 } } },
+      { "id": "hide", "kind": "leaf", "label": "Hide", "action": { "type": "hide" } },
+      { "id": "dock-3", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 3 } } },
+      { "id": "more", "kind": "branch", "label": "More", "use": "more" } ] },
+    "dev": { "nodes": [
+      { "id": "windows", "kind": "branch", "label": "Windows", "use": "windows" },
+      { "id": "simulator", "kind": "leaf", "action": { "type": "openApp", "app": { "bundleID": "com.apple.iphonesimulator" } } },
+      { "id": "terminal", "kind": "leaf", "action": { "type": "openApp", "app": { "bundleID": "com.apple.Terminal" } } },
+      { "id": "docs", "kind": "branch", "label": "Docs", "ring": { "nodes": [
+        { "id": "swift-docs", "kind": "leaf", "label": "Swift", "action": { "type": "openURL", "url": "https://www.swift.org/documentation/" } },
+        { "id": "apple-docs", "kind": "leaf", "label": "Apple Docs", "action": { "type": "openURL", "url": "https://developer.apple.com/documentation/" } },
+        { "id": "forums", "kind": "leaf", "label": "Swift Forums", "action": { "type": "openURL", "url": "https://forums.swift.org/" } },
+        { "id": "hig", "kind": "leaf", "label": "HIG", "action": { "type": "openURL", "url": "https://developer.apple.com/design/human-interface-guidelines/" } } ] } },
+      { "id": "tools", "kind": "branch", "label": "Tools", "ring": { "nodes": [
+        { "id": "instruments", "kind": "leaf", "action": { "type": "openApp", "app": { "bundleID": "com.apple.dt.Instruments" } } },
+        { "id": "console", "kind": "leaf", "action": { "type": "openApp", "app": { "bundleID": "com.apple.Console" } } },
+        { "id": "activity", "kind": "leaf", "action": { "type": "openApp", "app": { "bundleID": "com.apple.ActivityMonitor" } } },
+        { "id": "filemerge", "kind": "leaf", "action": { "type": "openApp", "app": { "bundleID": "com.apple.FileMerge" } } } ] } },
+      { "id": "more", "kind": "branch", "label": "More", "use": "more" } ] },
+    "web": { "nodes": [
+      { "id": "windows", "kind": "branch", "label": "Windows", "use": "windows" },
+      { "id": "search", "kind": "branch", "label": "Look up", "ring": { "nodes": [
+        { "id": "ddg", "kind": "leaf", "label": "Search", "action": { "type": "openURL", "url": "https://duckduckgo.com/" } },
+        { "id": "wikipedia", "kind": "leaf", "label": "Wikipedia", "action": { "type": "openURL", "url": "https://www.wikipedia.org/" } },
+        { "id": "maps", "kind": "leaf", "label": "Maps", "action": { "type": "openURL", "url": "https://maps.apple.com/" } },
+        { "id": "archive", "kind": "leaf", "label": "Archive", "action": { "type": "openURL", "url": "https://web.archive.org/" } } ] } },
+      { "id": "notes", "kind": "leaf", "action": { "type": "openApp", "app": { "bundleID": "com.apple.Notes" } } },
+      { "id": "hide", "kind": "leaf", "label": "Hide", "action": { "type": "hide" } },
+      { "id": "mail", "kind": "leaf", "action": { "type": "openApp", "app": { "bundleID": "com.apple.mail" } } },
+      { "id": "more", "kind": "branch", "label": "More", "use": "more" } ] } } }

@@ -1,0 +1,516 @@
+{
+  "schema": 2,
+  "revision": 1,
+  "writer": "hand (feature test menu 2026-11-22)",
+  "menus": {
+    "default": {
+      "nodes": [
+        {
+          "id": "windows",
+          "kind": "branch",
+          "label": "Windows",
+          "use": "windows"
+        },
+        {
+          "id": "work",
+          "kind": "branch",
+          "label": "Workspaces",
+          "ring": {
+            "nodes": [
+              {
+                "id": "ws-write",
+                "kind": "leaf",
+                "label": "Write set",
+                "action": {
+                  "type": "openSet",
+                  "items": [
+                    {
+                      "app": "com.apple.TextEdit"
+                    },
+                    {
+                      "app": "com.apple.Notes"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "ws-web",
+                "kind": "leaf",
+                "label": "Web set",
+                "action": {
+                  "type": "openSet",
+                  "items": [
+                    {
+                      "app": "com.apple.Safari"
+                    },
+                    {
+                      "url": "https://www.apple.com"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "ws-folders",
+                "kind": "leaf",
+                "label": "Folders set",
+                "action": {
+                  "type": "openSet",
+                  "items": [
+                    {
+                      "path": "~/Desktop"
+                    },
+                    {
+                      "path": "~/Documents"
+                    },
+                    {
+                      "path": "~/Downloads"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "ws-notes",
+                "kind": "leaf",
+                "label": "Notes only",
+                "action": {
+                  "type": "openApp",
+                  "app": {
+                    "bundleID": "com.apple.Notes"
+                  }
+                }
+              },
+              {
+                "id": "ws-url",
+                "kind": "leaf",
+                "label": "Apple site",
+                "action": {
+                  "type": "openURL",
+                  "url": "https://www.apple.com"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "capture",
+          "kind": "branch",
+          "label": "Capture",
+          "use": "capture"
+        },
+        {
+          "id": "undo",
+          "kind": "branch",
+          "label": "Undo",
+          "use": "undo"
+        },
+        {
+          "id": "dynamic",
+          "kind": "branch",
+          "label": "Dynamic",
+          "ring": {
+            "nodes": [
+              {
+                "id": "d-run",
+                "kind": "branch",
+                "label": "Running apps",
+                "ring": {
+                  "source": "running",
+                  "count": 6,
+                  "start": 1
+                }
+              },
+              {
+                "id": "d-clip",
+                "kind": "branch",
+                "label": "Clipboard",
+                "ring": {
+                  "source": "clipboard",
+                  "count": 6,
+                  "start": 1
+                }
+              },
+              {
+                "id": "d-recent",
+                "kind": "branch",
+                "label": "Recent files",
+                "ring": {
+                  "source": "recent",
+                  "count": 6,
+                  "start": 1
+                }
+              },
+              {
+                "id": "d-dock1",
+                "kind": "leaf",
+                "label": "Dock 1",
+                "action": {
+                  "type": "openApp",
+                  "app": {
+                    "dock": 1
+                  }
+                }
+              },
+              {
+                "id": "d-dock2",
+                "kind": "leaf",
+                "label": "Dock 2",
+                "action": {
+                  "type": "openApp",
+                  "app": {
+                    "dock": 2
+                  }
+                }
+              },
+              {
+                "id": "d-dock3",
+                "kind": "leaf",
+                "label": "Dock 3",
+                "action": {
+                  "type": "openApp",
+                  "app": {
+                    "dock": 3
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "basics",
+          "kind": "branch",
+          "label": "Basics",
+          "ring": {
+            "nodes": [
+              {
+                "id": "b-reveal",
+                "kind": "leaf",
+                "label": "Reveal",
+                "action": {
+                  "type": "reveal"
+                }
+              },
+              {
+                "id": "b-hide",
+                "kind": "leaf",
+                "label": "Hide",
+                "action": {
+                  "type": "hide"
+                }
+              },
+              {
+                "id": "b-quit",
+                "kind": "leaf",
+                "label": "Quit",
+                "action": {
+                  "type": "quit"
+                }
+              },
+              {
+                "id": "b-edit",
+                "kind": "leaf",
+                "label": "Edit menu",
+                "action": {
+                  "type": "openApp",
+                  "app": {
+                    "bundleID": "dev.tacquin.TacquinConfig"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "safari": {
+      "nodes": [
+        {
+          "id": "windows",
+          "kind": "branch",
+          "label": "Windows",
+          "use": "windows"
+        },
+        {
+          "id": "undo",
+          "kind": "branch",
+          "label": "Undo",
+          "use": "undo"
+        },
+        {
+          "id": "capture",
+          "kind": "branch",
+          "label": "Capture",
+          "use": "capture"
+        },
+        {
+          "id": "lookup",
+          "kind": "branch",
+          "label": "Look up",
+          "ring": {
+            "nodes": [
+              {
+                "id": "l-ddg",
+                "kind": "leaf",
+                "label": "Search",
+                "action": {
+                  "type": "openURL",
+                  "url": "https://duckduckgo.com/"
+                }
+              },
+              {
+                "id": "l-wiki",
+                "kind": "leaf",
+                "label": "Wikipedia",
+                "action": {
+                  "type": "openURL",
+                  "url": "https://www.wikipedia.org/"
+                }
+              },
+              {
+                "id": "l-maps",
+                "kind": "leaf",
+                "label": "Maps",
+                "action": {
+                  "type": "openURL",
+                  "url": "https://maps.apple.com/"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "hide",
+          "kind": "leaf",
+          "label": "Hide",
+          "action": {
+            "type": "hide"
+          }
+        },
+        {
+          "id": "dock1",
+          "kind": "leaf",
+          "label": "Dock 1",
+          "action": {
+            "type": "openApp",
+            "app": {
+              "dock": 1
+            }
+          }
+        }
+      ]
+    }
+  },
+  "rings": {
+    "windows": {
+      "nodes": [
+        {
+          "id": "w-left",
+          "kind": "leaf",
+          "label": "Left",
+          "action": {
+            "type": "snapWindow",
+            "to": "left"
+          }
+        },
+        {
+          "id": "w-right",
+          "kind": "leaf",
+          "label": "Right",
+          "action": {
+            "type": "snapWindow",
+            "to": "right"
+          }
+        },
+        {
+          "id": "w-top",
+          "kind": "leaf",
+          "label": "Top",
+          "action": {
+            "type": "snapWindow",
+            "to": "top"
+          }
+        },
+        {
+          "id": "w-bottom",
+          "kind": "leaf",
+          "label": "Bottom",
+          "action": {
+            "type": "snapWindow",
+            "to": "bottom"
+          }
+        },
+        {
+          "id": "w-corners",
+          "kind": "branch",
+          "label": "Corners",
+          "ring": {
+            "nodes": [
+              {
+                "id": "c-tl",
+                "kind": "leaf",
+                "label": "Top left",
+                "action": {
+                  "type": "snapWindow",
+                  "to": "topLeft"
+                }
+              },
+              {
+                "id": "c-tr",
+                "kind": "leaf",
+                "label": "Top right",
+                "action": {
+                  "type": "snapWindow",
+                  "to": "topRight"
+                }
+              },
+              {
+                "id": "c-bl",
+                "kind": "leaf",
+                "label": "Bottom left",
+                "action": {
+                  "type": "snapWindow",
+                  "to": "bottomLeft"
+                }
+              },
+              {
+                "id": "c-br",
+                "kind": "leaf",
+                "label": "Bottom right",
+                "action": {
+                  "type": "snapWindow",
+                  "to": "bottomRight"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "w-more",
+          "kind": "branch",
+          "label": "More",
+          "ring": {
+            "nodes": [
+              {
+                "id": "m-max",
+                "kind": "leaf",
+                "label": "Maximize",
+                "action": {
+                  "type": "snapWindow",
+                  "to": "maximize"
+                }
+              },
+              {
+                "id": "m-center",
+                "kind": "leaf",
+                "label": "Center",
+                "action": {
+                  "type": "snapWindow",
+                  "to": "center"
+                }
+              },
+              {
+                "id": "m-restore",
+                "kind": "leaf",
+                "label": "Restore",
+                "action": {
+                  "type": "snapWindow",
+                  "to": "restore"
+                }
+              },
+              {
+                "id": "m-next",
+                "kind": "leaf",
+                "label": "Next display",
+                "action": {
+                  "type": "snapWindow",
+                  "to": "nextDisplay"
+                }
+              },
+              {
+                "id": "m-prev",
+                "kind": "leaf",
+                "label": "Previous display",
+                "action": {
+                  "type": "snapWindow",
+                  "to": "previousDisplay"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "undo": {
+      "nodes": [
+        {
+          "id": "u-back",
+          "kind": "leaf",
+          "label": "Previous app",
+          "action": {
+            "type": "backToApp"
+          }
+        },
+        {
+          "id": "u-unhide",
+          "kind": "leaf",
+          "label": "Unhide last",
+          "action": {
+            "type": "unhideLast"
+          }
+        },
+        {
+          "id": "u-reopen",
+          "kind": "leaf",
+          "label": "Reopen last quit",
+          "action": {
+            "type": "reopenLastQuit"
+          }
+        }
+      ]
+    },
+    "capture": {
+      "nodes": [
+        {
+          "id": "s-clip",
+          "kind": "leaf",
+          "label": "Area to clipboard",
+          "action": {
+            "type": "screenshotArea",
+            "to": "clipboard"
+          }
+        },
+        {
+          "id": "s-file",
+          "kind": "leaf",
+          "label": "Area to Desktop",
+          "action": {
+            "type": "screenshotArea",
+            "to": "file"
+          }
+        },
+        {
+          "id": "s-desk",
+          "kind": "leaf",
+          "label": "Open Desktop",
+          "action": {
+            "type": "openFile",
+            "path": "~/Desktop"
+          }
+        },
+        {
+          "id": "s-shelf",
+          "kind": "leaf",
+          "label": "Shelf",
+          "action": {
+            "type": "shelf"
+          }
+        }
+      ]
+    }
+  },
+  "apps": [
+    {
+      "bundleID": "com.apple.Safari",
+      "menu": "safari"
+    }
+  ]
+}

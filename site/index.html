@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tacquin: your tools open at the cursor</title>
+<meta name="description" content="Tap three fingers on your Mac's trackpad and a ring of your own tools opens at the cursor. Free and open source.">
+<meta property="og:title" content="Tacquin">
+<meta property="og:description" content="Tap three fingers. Your tools open at the cursor.">
+<link rel="icon" href="icon.png">
+<!-- Before publishing: replace tanmaybhatia0910/Tacquin in the links. -->
+<style>
+:root { --ink:#17171c; --soft:#55555f; --bg:#dddce6; --line:#eeedf3; --accent:#4a3fd6; color-scheme:light; }
+* { box-sizing:border-box; margin:0; }
+body { font:17px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif; color:var(--ink); background:var(--bg); -webkit-font-smoothing:antialiased; }
+a { color:var(--accent); } a:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+.grid { background-image:linear-gradient(var(--line) 2px,transparent 2px),linear-gradient(90deg,var(--line) 2px,transparent 2px); background-size:120px 120px; background-position:center top; }
+header { max-width:1160px; margin:auto; padding:24px 28px; display:flex; align-items:center; gap:12px; font-weight:600; }
+header img { width:36px; height:36px; } header nav { margin-left:auto; display:flex; gap:24px; font-weight:500; } header nav a { color:var(--ink); text-decoration:none; } header nav a:hover { text-decoration:underline; }
+.hero { max-width:1160px; margin:auto; padding:36px 28px 96px; display:grid; grid-template-columns:minmax(0,1fr) 520px; gap:32px; align-items:center; }
+h1 { font-size:clamp(42px,6vw,76px); line-height:1.02; letter-spacing:-.035em; font-weight:650; text-wrap:balance; }
+.lead { margin:24px 0 32px; font-size:20px; color:var(--soft); max-width:30em; }
+.btn { display:inline-block; padding:13px 22px; border-radius:14px; background:var(--ink); color:#fff; text-decoration:none; font-weight:600; } .btn:hover { background:#000; }
+.quiet { margin-left:20px; font-weight:500; } .req { margin-top:18px; font-size:14px; color:var(--soft); }
+.stage { position:relative; width:520px; height:520px; justify-self:center; touch-action:none; }
+.stage .word { position:absolute; font-size:92px; font-weight:650; letter-spacing:-.04em; color:var(--ink); user-select:none; line-height:1; }
+.orb { position:absolute; width:136px; height:136px; margin:-68px; border:0; border-radius:50%; font-family:inherit; font-size:15px; font-weight:600; color:var(--ink); text-shadow:0 0 6px rgba(255,255,255,.9); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; cursor:default;
+  background:linear-gradient(150deg,rgba(255,255,255,.62),rgba(205,203,222,.42)); -webkit-backdrop-filter:blur(5px) saturate(1.2); backdrop-filter:blur(5px) saturate(1.2);
+  box-shadow:0 18px 32px -10px rgba(35,30,70,.34), inset 0 0 0 1.4px rgba(255,255,255,.9), inset 0 -9px 18px rgba(70,65,110,.16), inset 0 8px 16px rgba(255,255,255,.45); transition:transform .18s cubic-bezier(.2,.8,.3,1); }
+.orb svg { width:30px; height:30px; fill:none; stroke:var(--ink); stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.orb.lit { transform:scale(1.12); }
+.said { position:absolute; left:0; right:0; bottom:-34px; text-align:center; font-size:15px; color:var(--soft); }
+main { background:#fbfbfd; } section { max-width:1160px; margin:auto; padding:92px 28px; } section + section { border-top:1px solid #e6e5ec; }
+h2 { font-size:clamp(30px,4vw,46px); line-height:1.1; letter-spacing:-.028em; font-weight:650; max-width:17em; text-wrap:balance; } h3 { font-size:20px; letter-spacing:-.01em; margin-bottom:6px; }
+.sub { margin-top:16px; color:var(--soft); font-size:19px; max-width:36em; }
+.how { margin-top:48px; display:grid; grid-template-columns:repeat(3,1fr); gap:40px; } .how p, .can p { color:var(--soft); }
+.can { margin-top:44px; columns:2; column-gap:56px; } .can div { break-inside:avoid; padding:18px 0; border-top:1px solid #e0dfe8; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:64px; } .two ul { padding-left:1.1em; margin-top:18px; color:var(--soft); } .two li { margin:9px 0; }
+footer { max-width:1160px; margin:auto; padding:36px 28px 60px; color:var(--soft); font-size:15px; }
+@media (max-width:1020px) { .hero { grid-template-columns:1fr; } .how, .two { grid-template-columns:1fr; } }
+@media (max-width:600px) { .can { columns:1; } .stage { zoom:.64; } .hero { padding-bottom:72px; } header nav a:first-child { display:none; } .quiet { display:block; margin:18px 0 0; } }
+@media (prefers-reduced-motion:reduce) { .orb { transition:none; } }
+@media (prefers-reduced-transparency:reduce) { .orb { background:#f3f2f8; -webkit-backdrop-filter:none; backdrop-filter:none; } }
+</style>
+</head>
+<body>
+<div class="grid">
+  <header><img src="icon.png" alt="">Tacquin<nav><a href="#privacy">Privacy</a><a href="https://github.com/tanmaybhatia0910/Tacquin">GitHub</a></nav></header>
+  <div class="hero">
+    <div>
+      <h1>Tap three fingers. Your tools open at the cursor.</h1>
+      <p class="lead">Tacquin puts a ring of apps, windows, links and files under your hand. You decide what is in it, and it can change with the app you are using.</p>
+      <a class="btn" href="https://github.com/tanmaybhatia0910/Tacquin/releases">Download for Mac</a><a class="quiet" href="https://github.com/tanmaybhatia0910/Tacquin">View the source</a>
+      <p class="req">Free. macOS 26 or later, Apple silicon, a trackpad.</p>
+    </div>
+    <div class="stage" id="stage" role="group" aria-label="A demo of the ring">
+      <span class="word" style="left:-6px;top:112px" aria-hidden="true">Notes for</span><span class="word" style="left:70px;top:300px" aria-hidden="true">Monday</span>
+      <p class="said" id="said" aria-live="polite">Move around the ring to try it.</p>
+    </div>
+  </div>
+</div>
+<main>
+  <section>
+    <h2>One gesture, then one touch.</h2>
+    <div class="how">
+      <div><h3>Tap</h3><p>Three fingers, anywhere. The ring opens where your cursor already is.</p></div>
+      <div><h3>Touch a side</h3><p>The trackpad becomes the ring. Touch the top for the item at the top. Your cursor stays put.</p></div>
+      <div><h3>Lift or click</h3><p>The item runs and the ring closes. Tap three fingers again to step back.</p></div>
+    </div>
+  </section>
+  <section>
+    <h2>You design the menus.</h2>
+    <p class="sub">Tacquin Config is a separate editor for your rings. Put 2 to 8 items in each, put rings inside rings, and give any app its own menu.</p>
+    <div class="can">
+      <div><h3>Fits the open app</h3><p>In any app the ring shows that app's own menus and shortcuts. Nothing to set up.</p></div>
+      <div><h3>A dial for your rings</h3><p>Circle two fingers and an inner dial lets you switch to another ring.</p></div>
+      <div><h3>Window swipes and edge controls</h3><p>Swipe a title bar to place a window. Slide along the pad's left edge for the brightness, the right edge for the volume. Off until you switch them on.</p></div>
+      <div><h3>Apps, links and files</h3><p>Open anything you reach for daily, or a whole workspace of them at once.</p></div>
+      <div><h3>Windows</h3><p>Snap the window under the cursor to a half, a quarter or another display.</p></div>
+      <div><h3>Clipboard history</h3><p>Draw a C on the trackpad to see what you copied. Off until you switch it on.</p></div>
+      <div><h3>Recent files and running apps</h3><p>Rings that fill themselves.</p></div>
+      <div><h3>Undo</h3><p>Go back to the last app, or bring back one you just hid or quit.</p></div>
+      <div><h3>Screenshot</h3><p>Pick an area and send it to the clipboard or the Desktop.</p></div>
+    </div>
+  </section>
+  <section id="privacy" class="two">
+    <div><h2>It stays on your Mac.</h2><p class="sub">Tacquin needs deep access to work, so here is exactly what that means.</p></div>
+    <ul>
+      <li>No network code, no account, no analytics.</li>
+      <li>It never types or pastes for you.</li>
+      <li>It reads the menus of the app in front to show them on the ring. They are never saved, and you can switch this off.</li>
+      <li>Clipboard history is kept in memory only, for 24 hours at most.</li>
+      <li>It needs Accessibility and Input Monitoring to open the ring and act on the window under your cursor.</li>
+    </ul>
+  </section>
+  <section class="two">
+    <div><h2>Before you install.</h2><p class="sub">Two things to know.</p></div>
+    <ul>
+      <li>Tacquin is not notarized by Apple, which requires a paid account, so macOS blocks the downloaded app once. <a href="open-anyway.png">See what to click</a>, or install it with the one line in the <a href="https://github.com/tanmaybhatia0910/Tacquin#install">README</a>.</li>
+      <li>It uses private macOS interfaces to read the trackpad, so a macOS update may break it until Tacquin is updated.</li>
+    </ul>
+  </section>
+</main>
+<footer>Tacquin is open source under the Apache 2.0 licence. <a href="https://github.com/tanmaybhatia0910/Tacquin/issues">Report a problem</a></footer>
+<script>
+const items = [
+  ["Mail","M4 7h22v16H4zM4 8l11 9 11-9","Opens Mail"], ["Snap","M4 6h22v18H4zM15 6v18","Snaps the window to the right half"], ["Notes","M7 4h16v22H7zM11 10h8M11 15h8M11 20h5","Opens Notes"],
+  ["More","M7 14.5a1 1 0 1 0 .01 0M15 14.5a1 1 0 1 0 .01 0M23 14.5a1 1 0 1 0 .01 0","Opens another ring"], ["Work","M4 10h22v14H4zM11 10V6h8v4","Opens your three work apps"], ["Capture","M4 10V5h5M21 5h5v5M26 20v5h-5M9 25H4v-5","Takes a screenshot of an area"]];
+const stage = document.getElementById("stage"), said = document.getElementById("said"), R = 178, C = 260;
+const orbs = items.map(([name, path], k) => {
+  const a = k * Math.PI / 3, b = document.createElement("button");
+  b.className = "orb"; b.type = "button";
+  b.style.left = C + R * Math.sin(a) + "px"; b.style.top = C - R * Math.cos(a) + "px";
+  b.innerHTML = `<svg viewBox="0 0 30 30" aria-hidden="true"><path d="${path}"/></svg>${name}`;
+  b.onfocus = () => light(k); b.onblur = () => light(-1);
+  stage.insertBefore(b, said); return b;
+});
+let now = -1;
+function light(k) { if (k === now) return; now = k; orbs.forEach((o, i) => o.classList.toggle("lit", i === k)); if (k >= 0) said.textContent = items[k][2]; }
+stage.onpointermove = e => {
+  const r = stage.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+  light(Math.hypot(x, y) < r.width * .07 ? -1 : (Math.round(Math.atan2(x, -y) / (Math.PI / 3)) + 6) % 6);
+};
+stage.onpointerleave = () => light(-1);
+</script>
+</body>
+</html>

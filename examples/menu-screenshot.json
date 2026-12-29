@@ -1,0 +1,9 @@
+{ "schema": 2, "revision": 1, "writer": "hand (examples/menu-screenshot.json)",
+  "menus": {
+    "default": { "nodes": [
+      { "id": "shot", "kind": "branch", "label": "Screenshot", "ring": { "nodes": [
+        { "id": "shot-clip", "kind": "leaf", "label": "To clipboard", "action": { "type": "screenshotArea", "to": "clipboard" } },
+        { "id": "shot-file", "kind": "leaf", "label": "To Desktop", "action": { "type": "screenshotArea", "to": "file" } } ] } },
+      { "id": "dock-1", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 1 } } },
+      { "id": "hide", "kind": "leaf", "label": "Hide", "action": { "type": "hide" } },
+      { "id": "dock-2", "kind": "leaf", "action": { "type": "openApp", "app": { "dock": 2 } } } ] } } }

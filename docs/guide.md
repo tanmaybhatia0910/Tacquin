@@ -74,10 +74,10 @@ Tacquin has no network code and no telemetry, and it never types or pastes for y
 | Reads: trackpad | Finger positions, also while the ring is closed (to notice the tap) |
 | Reads: input | Mouse clicks, pointer moves and scrolls while the ring is open, and that a key was pressed, which closes the ring. Never which key: Tacquin does not receive what you type in other apps, and does not ask for Input Monitoring. With Drop ring on, also where the pointer goes while you drag, and whether Escape is down while its ring is up |
 | Reads: system | The Dock's app list, installed and running apps, the app and window under the cursor, the menu bar of the app in front (command names, kept in memory only; switch off "Adapt to the open app" and "Bottom edge fits the app" to stop it), three trackpad settings (tap to click and the two above) |
-| Reads: files | Your menu file; a Spotlight query for recently used documents, only if enabled. The ring shows their names, so anyone who can see your screen can read them; the names stay in memory and are never saved or logged, and the files' contents are never read. Of a drag, whether it holds files, so that the ring stays shut then; with Drop ring on, also where those files are, what kind they are and which apps open them. Where the files on the shelf are is kept in memory only, until they are dragged off or Tacquin quits |
+| Reads: files | Your menu file; a Spotlight query for recently used documents, only if enabled; a file you choose to import in Tacquin Config. The ring shows their names, so anyone who can see your screen can read them; the names stay in memory and are never saved or logged, and the files' contents are never read. Of a drag, whether it holds files, so that the ring stays shut then; with Drop ring on, also where those files are, what kind they are and which apps open them. Where the files on the shelf are is kept in memory only, until they are dragged off or Tacquin quits |
 | Reads: clipboard | Only if you switch clipboard history on. Kept in memory only, at most 15 text items for at most 24 hours. A screenshot to the clipboard reads only how often the clipboard changed, never what is on it |
-| Writes: `~/Library/Application Support/Tacquin/` | `menu.json` and `menu.json.bak` (Tacquin Config), `menu.lastgood.json`, `recent-probe.pass`, `run.lock`, and run logs in `logs/` (codes and counts; no app or file names, titles, paths or clipboard text) |
-| Writes: files | Only what you drop on the Drop ring: moved or copied into Desktop, Documents or Downloads. Nothing is replaced, merged or deleted. Files on the shelf are not touched; what you drag off it is moved, copied or sent by the app you drop it on |
+| Writes: `~/Library/Application Support/Tacquin/` | `menu.json`, `menu.json.bak` and, at each import, a copy of the menus it replaced, `menu.before-import-<date>.json` (Tacquin Config), `menu.lastgood.json`, `recent-probe.pass`, `run.lock`, and run logs in `logs/` (codes and counts; no app or file names, titles, paths or clipboard text) |
+| Writes: files | Only what you drop on the Drop ring, and an export of your menus. What you drop is moved or copied into Desktop, Documents or Downloads; a drop replaces, merges and deletes nothing. Files on the shelf are not touched; what you drag off it is moved, copied or sent by the app you drop it on. An export goes where you say in Tacquin Config, and takes the place of a file there only if you say so |
 | Writes: preferences | The clipboard history, two-finger wheel, haptic feedback, edge controls, bottom edge, window swipes, drop ring and adaptive menu switches, and that you closed the setup window |
 | Writes: on your pick | The clipboard (a history item, or a screenshot to the clipboard); a screenshot file on the Desktop |
 
@@ -85,6 +85,7 @@ Tacquin has no network code and no telemetry, and it never types or pastes for y
 
 - Tacquin uses private macOS interfaces, loaded at run time. It cannot ship on the Mac App Store, and a macOS update may break it.
 - Clipboard history skips items that an app marks as concealed or temporary. An app that sets no marker can have a password or other secret captured.
+- Resting a finger on an app's command and lifting it runs that command at once, without a click or a question. That includes ones like Send in Mail. To leave without picking anything, press Escape or tap three fingers.
 
 ## Quit and recover
 
@@ -97,6 +98,20 @@ Choose **Quit Tacquin** from the menu-bar item. If the pointer or cursor is stuc
 It stops Tacquin and Tacquin Config and restores the pointer and cursor.
 
 ## Menus
+
+### Keep your menus, or take them to another Mac
+
+Updating Tacquin, or replacing the app with a new copy, keeps your menus: they are not inside the app but in `~/Library/Application Support/Tacquin/menu.json`. For a new Mac, a clean install, or just to be safe, export them:
+
+1. Choose **Edit Menu…** in the menu-bar item to open Tacquin Config.
+2. Choose **Export or import… > Export Menus…** at the bottom left (or **File > Export Menus…**, ⇧⌘E) and save the file. It holds everything: all your menus, which apps open them, shared folders and the two-finger dial.
+3. To get them back, here or on another Mac, choose **Import Menus…** in the same place (⇧⌘I) and pick that file.
+
+Importing replaces all the menus you have, after asking once. **Undo** brings them back while Tacquin Config is open. A file Tacquin can't use changes nothing, and Tacquin Config says why. An item for an app or a file that the other Mac doesn't have comes along, but does nothing there.
+
+**Look before you share an exported file.** It contains the paths of files and folders and the links in your menus, and those can hold your name or private addresses. The switches in the menu-bar item are not in it.
+
+### The menu file
 
 Menus are JSON in `~/Library/Application Support/Tacquin/menu.json`. See the [menu format](menu-format.md) and the files in [examples/](../examples/). Install one with:
 

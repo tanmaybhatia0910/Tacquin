@@ -1,7 +1,8 @@
 // ConfigCore — the config app's only file I/O (docs/18 §3 "Atomic writes", §6 "Writes"; D16). It reads menu.json with
-// Tacquin's own refusals and saves it atomically. WRITES, all in menu.json's folder and nowhere else: menu.json,
+// Tacquin's own refusals and saves it atomically. WRITES, in menu.json's folder: menu.json,
 // menu.json.bak (one rolling copy of the file being replaced, docs/18 §3's name), and a temporary `.<name>.<pid>.tmp`
-// renamed over one of them; it creates the folder (0700) when it is missing. It never deletes or moves menu.json away,
+// renamed over one of them; it creates the folder (0700) when it is missing. Outside it: only an export, where the person
+// said, by way of the same kind of temporary file. It also reads a file the person chose to import. It never deletes or moves menu.json away,
 // never follows a symbolic link, and writes nothing Tacquin would reject (`Verdict.savable`, checked here, not by callers).
 import Darwin
 import Foundation
@@ -13,7 +14,8 @@ public enum MenuDisk {
 
     /// The bytes, or nil when there is no file. Refused as Tacquin refuses it: a symbolic link, not a regular file, not
     /// owned by this user, over 256 KB. A file writable by group or others is read (Save writes it back 0600).
-    public static func read(_ path: String) -> Result<Data?, Refusal> {
+    /// `anyOwner`: for a file to import, which may come off a stick or from another account; what it holds is judged, and written anew as this user's.
+    public static func read(_ path: String, anyOwner: Bool = false) -> Result<Data?, Refusal> {
         let fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else {
             let e = errno
@@ -24,7 +26,7 @@ public enum MenuDisk {
         var st = stat()
         guard fstat(fd, &st) == 0 else { return .failure(Refusal(["cannot read the file"])) }
         guard st.st_mode & S_IFMT == S_IFREG else { return .failure(Refusal(["not a regular file"])) }
-        guard st.st_uid == getuid() else { return .failure(Refusal(["the file is not owned by you"])) }
+        guard anyOwner || st.st_uid == getuid() else { return .failure(Refusal(["the file is not owned by you"])) }
         let d: Data
         do { d = try h.read(upToCount: Verdict.maxBytes + 1) ?? Data() } catch { return .failure(Refusal(["cannot read the file"])) }
         guard d.count <= Verdict.maxBytes else { return .failure(Refusal(["the file is over \(Verdict.maxBytes / 1024) KB"])) }
@@ -83,9 +85,52 @@ public enum MenuDisk {
         }
     }
 
+    /// `doc` as a file of its own at `dest`, whole or not at all, 0600; the save panel has asked about a file that is there. nil on success;
+    /// otherwise why, in plain words, and what was there is as it was. Refused in the folder of menu.json (`path`): over that one it would pass by
+    /// `save`'s backup and its changed-on-disk check, and what is there goes when Tacquin is taken off a Mac.
+    public static func export(_ doc: MenuDoc, to dest: String, menu path: String, failAt: Step? = nil) -> String? {
+        var there = stat(), own = stat()
+        if stat((dest as NSString).deletingLastPathComponent, &there) == 0, stat((path as NSString).deletingLastPathComponent, &own) == 0,
+           there.st_dev == own.st_dev, there.st_ino == own.st_ino { return Simple.exportOwnFolder }
+        // Opening the Desktop itself, for the fsync, may make macOS ask for access to all of it.
+        return write(doc.bytes, to: dest, fail: failAt, syncFolder: false, check: { nil }) == nil ? nil : Simple.exportFailed
+    }
+
+    /// The menus in a file the person chose to import, or why not in plain words: `read`'s refusals but the owner, then `MenuDoc.open` (which
+    /// migrates schema 1), then Tacquin's validator, also on the bytes a save would write. Approvals stay behind (docs/18 §6).
+    public static func menus(in path: String, home: String) -> Result<MenuDoc, Refusal> {
+        func no(_ why: String) -> Result<MenuDoc, Refusal> { .failure(Refusal([why])) }
+        func large(_ r: String) -> Bool { r.hasPrefix("the file is over") }
+        let bytes: Data
+        switch read(path, anyOwner: true) {
+        case .failure(let r):
+            return no(large(r.text) ? Simple.importTooLarge : r.text.contains("symbolic link") || r.text.contains("not a regular file") ? Simple.importLink : Simple.importUnreadable)
+        case .success(nil): return no(Simple.importUnreadable)
+        case .success(let d?): bytes = d
+        }
+        switch MenuDoc.open(bytes, home: home) {
+        case .failure(let r): return no(r.text.contains(MenuDoc.newer) ? Simple.importNewer : Simple.importOther)
+        case .success(let opened):
+            let doc = MenuDoc(json: opened.json.withoutApprovals, home: home)
+            for v in [doc.verdict, doc.stamped().verdict] where !v.savable { return no(v.rejected.contains(where: large) ? Simple.importTooLarge : Simple.importMistake) }
+            return .success(doc)
+        }
+    }
+
+    /// The menus an import is about to replace, kept beside menu.json under a name of their own, never written over: menu.json.bak goes on to hold
+    /// later ones, and Undo ends with the app. Returns its path; nil: not kept.
+    public static func keep(_ data: Data, beside path: String, now: Date = Date()) -> String? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyyMMdd-HHmmss"
+        let base = (path as NSString).deletingLastPathComponent + "/menu.before-import-" + f.string(from: now)
+        let free = (1...99).lazy.map { base + ($0 == 1 ? "" : "-\($0)") + ".json" }.first { var s = stat(); return lstat($0, &s) != 0 }
+        return free.flatMap { write(data, to: $0, fail: nil, check: { nil }) == nil ? $0 : nil }
+    }
+
     /// A temp file next to `dest` (O_EXCL, O_NOFOLLOW, 0600 set explicitly), every byte, fsync, `check`, then rename(2)
     /// over `dest` and an fsync of the folder. nil on success; otherwise why, with the temp file removed and `dest` as it was.
-    static func write(_ data: Data, to dest: String, fail: Step?, check: () -> String?) -> String? {
+    static func write(_ data: Data, to dest: String, fail: Step?, syncFolder: Bool = true, check: () -> String?) -> String? {
         let dir = (dest as NSString).deletingLastPathComponent
         let tmp = dir + "/." + (dest as NSString).lastPathComponent + ".\(getpid()).tmp"
         unlink(tmp)  // a stale temp from a crashed run with a reused pid would block O_EXCL
@@ -104,7 +149,7 @@ public enum MenuDisk {
             unlink(tmp)
             return why
         }
-        let d = open(dir, O_RDONLY | O_CLOEXEC)
+        let d = syncFolder ? open(dir, O_RDONLY | O_CLOEXEC) : -1
         if d >= 0 { fsync(d); close(d) }
         return nil
     }

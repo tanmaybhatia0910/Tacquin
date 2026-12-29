@@ -1087,6 +1087,18 @@ extension SelfTest {
         press(rows(m)[rows(m).count - 1])
         shot(m, "13-longest-texts-minimum")
 
+        // Export and import: the question, and the longest things said, in the smallest window.
+        let x = make("render-transfer", perApp, apps: apps), file = put(desk("render") + "/Tacquin Menus.json", Self.four)
+        for (c, name) in [(x, "26-import-question"), (r, "27-import-question-over-a-mistake")] {
+            c.answer = { d in d.layout(); draw(d.window, name); return .cancel }
+            bring(c, file)
+        }
+        x.window.setContentSize(SimplePage.minSize)
+        export(x, desk("render") + "/out.json")
+        shot(x, "28-exported-minimum")
+        bring(x, put(desk("render") + "/words.json", Data("Dear diary".utf8)))
+        shot(x, "29-import-refused-minimum")
+
         film(apps) { picture, name in
             let png = picture.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?.representation(using: .png, properties: [:])
             check((try? png?.write(to: URL(fileURLWithPath: out + "/\(name).png"))) != nil, "--render", name)

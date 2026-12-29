@@ -240,6 +240,33 @@ public enum Simple {
     public static let offDial = "Taken off the dial. The menu itself is still in your menus."
     public static let allOnDial = "Every menu Tacquin can use is on the dial. To make another one, use “Add a menu…”."
 
+    // MARK: Export and import
+
+    public static let exportName = "Tacquin Menus.json"
+    public static let exported = "Exported. To get these menus back, choose “Import Menus…”, here or on another Mac."
+    public static let notExported = "Nothing was exported: there is a mistake in your menu file. Click “What's wrong?” to see it."
+    public static let notExportedYet = "Nothing was exported: this item needs at least two things. Add one more, or choose something else."
+    public static let exportFailed = "That couldn't be saved there, so nothing was exported. Check that the disk has room, or choose another folder."
+    public static let notExportedChanged = "Nothing was exported: your menus were changed somewhere else. Quit Tacquin Config, open it again, then export."
+    public static let notKept = "Nothing was imported: a copy of your menus couldn't be kept first. Check that the disk has room."
+    public static let exportOwnFolder = "Nothing was exported: that is Tacquin's own folder. Choose another place, such as the Desktop."
+
+    public static func importQuestion(_ file: String) -> String { "Replace all your menus with the ones in “\(file)”?" }
+    public static let importUndo = "Undo brings yours back while Tacquin Config is open. A copy also stays in Tacquin's folder."
+    public static let importOverMistake = "Undo can't bring yours back, because there is a mistake in your menu file. A copy of it is kept beside it, as menu.json.bak."
+    public static let imported = "Imported. Undo brings back the menus you had."
+    public static let importedOnly = "Imported."
+    public static let sameMenus = "Those are the menus you have already."
+    public static let importUnreadable = "That file can't be read. Nothing was changed."
+    public static let importLink = "That is a link or a folder. Choose the file itself. Nothing was changed."
+    public static let importTooLarge = "That file is too large for Tacquin menus. Nothing was changed."
+    public static let importNewer = "A newer Tacquin made that file. Get the newest version, then import it again. Nothing was changed."
+    public static let importOther = "That is not a file with Tacquin menus, or it is damaged. Nothing was changed."
+    public static let importMistake = "There is a mistake in that file, so Tacquin can't use it. Nothing was changed."
+    /// What the page says after either.
+    public static let transferWords = [exported, notExportedChanged, notKept, notExported, notExportedYet, exportFailed, exportOwnFolder, imported, importedOnly, sameMenus,
+                                       importUnreadable, importLink, importTooLarge, importNewer, importOther, importMistake]
+
     // MARK: What the person typed or picked
 
     /// "wikipedia.org" gets its https://. An address with a scheme of its own is the validator's to judge.
@@ -303,8 +330,8 @@ public enum Simple {
         ("Tacquin cannot read", broken),
     ]
     static let otherwise = "Tacquin can't do that here, so nothing was changed."
-    /// Every sentence `plain` can say, and the one for a file that is not whole yet.
-    public static let refusals = [unsaved, allOnDial] + sentences.map(\.1) + [otherwise]
+    /// What the page says when something can't be done, and after an export or import; last, the one for words `plain` does not know.
+    public static let refusals = [unsaved, allOnDial] + transferWords + sentences.map(\.1) + [otherwise]
 
     public static func plain(_ reasons: String) -> String { sentences.first { reasons.contains($0.0) }?.1 ?? otherwise }
 }

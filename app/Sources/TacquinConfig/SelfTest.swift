@@ -2,7 +2,7 @@
 // shows them: activation policy .prohibited, nothing ordered front, and no dialog runs (`Controller.answer` and `quit` are
 // the harness's; an unexpected dialog is a FAIL answered Cancel). It drives every control the way a click would and reads the result
 // back from the file on disk. Here: the harness, and what keeps the file safe (saving, the backup, a file changed or not opened, closing).
-// The page itself is in SimpleSelfTest.swift, how it moves in MotionSelfTest.swift; everywhere else motion is off.
+// The page itself is in SimpleSelfTest.swift, export and import in TransferSelfTest.swift, how it moves in MotionSelfTest.swift; everywhere else motion is off.
 // SAFETY: one mkdtemp folder, refused under ~/Library; the fixtures are copied in from the repo and never written; Tacquin's
 // own menu folder is never named, read or written. Cut, Copy and Paste are checked for wiring only (firing them would
 // touch the clipboard), and Quit is never fired.
@@ -71,6 +71,7 @@ final class SelfTest {
         menus()
         radial()
         simple()
+        transfer()
         motion()
         coverage()
     }
@@ -316,8 +317,8 @@ final class SelfTest {
 
     func menus() {
         let c = make("menus", perApp), field = c.simple.nameField
-        guard let bar = NSApp.mainMenu, bar.items.count == 2, let app = bar.items[0].submenu, let edit = bar.items[1].submenu else {
-            check(false, "menu bar", "has the app and Edit menus")
+        guard let bar = NSApp.mainMenu, bar.items.count == 3, let app = bar.items[0].submenu, let edit = bar.items[2].submenu else {
+            check(false, "menu bar", "has the app, File and Edit menus")
             return
         }
         let quit = app.items.first

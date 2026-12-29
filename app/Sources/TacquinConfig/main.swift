@@ -2,8 +2,8 @@
 // is ConfigCore's (Simple, Editor, MenuDoc, MenuDisk); this file holds the window, the file and its dialogs, Simple.swift the page.
 // BOUNDARY: no Accessibility use, no event tap, no IPC with Tacquin (only menu.json, which Tacquin watches),
 // no network, and no menu action ever runs (scripts/check-imports.sh enforces the imports and the names). It writes only menu.json,
-// menu.json.bak and a temp file in menu.json's folder; besides those it reads the names, ids and icons of the installed apps
-// (SimpleViews.swift) and the system's Reduce Motion setting (Motion.swift).
+// menu.json.bak and a temp file in menu.json's folder, and an export where the person says; besides those it reads a file they choose to import,
+// the names, ids and icons of the installed apps (SimpleViews.swift) and the system's Reduce Motion setting (Motion.swift).
 // Usage: tacquin-config [path/to/menu.json]   (default: ~/Library/Application Support/Tacquin/menu.json)
 // Hidden: tacquin-config --selftest [--keep]   headless check of every control (SelfTest.swift): its own mkdtemp folder only,
 // the window is never shown and no dialog runs; JSON report on stdout, exit 1 on any failure. --keep leaves the folder
@@ -70,6 +70,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc func undoChange(_ sender: Any?) { simple.undo() }
     @objc func redoChange(_ sender: Any?) { simple.redo() }
+    @objc func exportMenus(_ sender: Any?) { simple.exportMenus() }
+    @objc func importMenus(_ sender: Any?) { simple.importMenus() }
 
     // MARK: Window and menus
 
@@ -93,11 +95,15 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func mainMenu() {
         let bar = NSMenu()
-        let appItem = NSMenuItem(), editItem = NSMenuItem()
-        [appItem, editItem].forEach(bar.addItem)
+        let appItem = NSMenuItem(), fileItem = NSMenuItem(), editItem = NSMenuItem()
+        [appItem, fileItem, editItem].forEach(bar.addItem)
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "Quit Tacquin Config", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
+        let file = NSMenu(title: "File")
+        file.addItem(withTitle: "Export Menus…", action: #selector(exportMenus), keyEquivalent: "E").target = self
+        file.addItem(withTitle: "Import Menus…", action: #selector(importMenus), keyEquivalent: "I").target = self
+        fileItem.submenu = file
         let edit = NSMenu(title: "Edit")
         edit.addItem(withTitle: "Undo", action: #selector(undoChange), keyEquivalent: "z").target = self
         edit.addItem(withTitle: "Redo", action: #selector(redoChange), keyEquivalent: "Z").target = self
@@ -143,9 +149,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // MARK: Dialogs
 
-    func confirm(_ question: String, _ yes: String = "OK") -> Bool {
+    func confirm(_ question: String, _ yes: String = "OK", more: String = "") -> Bool {
         let a = NSAlert()
         a.messageText = question
+        a.informativeText = more
         a.addButton(withTitle: yes)
         a.addButton(withTitle: "Cancel")
         return run(a) == .alertFirstButtonReturn
@@ -205,11 +212,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     enum Outcome { case saved, notSaved(String), reloaded }
 
-    /// Writes the document. `notSaved` says why in plain words.
-    func write(force: Bool) -> Outcome {
+    /// Writes the document. `notSaved` says why in plain words. `keeping`: the file it replaces becomes the backup, whatever the session has saved before.
+    func write(force: Bool, keeping: Bool = false) -> Outcome {
         guard let e = editor else { return .notSaved(Simple.broken) }
         let s = e.doc.stamped()
-        switch MenuDisk.save(s, to: path, expecting: onDisk, force: force, backup: !backedUp) {
+        switch MenuDisk.save(s, to: path, expecting: onDisk, force: force, backup: !backedUp || keeping) {
         case .success(let b):
             backedUp = true          // also when there was no file: an older menu.json.bak may be all that is left of one
             onDisk = b
@@ -244,6 +251,7 @@ extension Controller: NSMenuItemValidation {
         switch item.action {
         case #selector(undoChange): return simple.canUndo
         case #selector(redoChange): return simple.history.redo != nil
+        case #selector(exportMenus), #selector(importMenus): return editor != nil
         default: return true
         }
     }

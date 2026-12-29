@@ -64,6 +64,17 @@ extension JSON {
         self = (try? JSONDecoder().decode(JSON.self, from: d)) ?? .null
     }
 
+    /// Without the approvals of items (`confirmed`, docs/18 §2). A menu or a shared folder may be called that: those are objects.
+    var withoutApprovals: JSON {
+        switch self {
+        case .array(let a): return .array(a.map(\.withoutApprovals))
+        case .object(var o):
+            if case .object? = o["confirmed"] {} else { o["confirmed"] = nil }
+            return .object(o.mapValues(\.withoutApprovals))
+        default: return self
+        }
+    }
+
     /// The value at `path`, or nil when any step is missing.
     public func at(_ path: [JSONKey]) -> JSON? { at(path[...]) }
 

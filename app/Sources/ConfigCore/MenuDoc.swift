@@ -153,6 +153,7 @@ public struct MenuDoc: Equatable, Sendable {
     public let home: String
 
     public static let writer = "Tacquin Config v0"
+    static let newer = "a newer Tacquin Config made it"
 
     init(json: JSON, home: String) {
         self.json = json
@@ -196,7 +197,7 @@ public struct MenuDoc: Equatable, Sendable {
             o["menus"] = .object(["default": menu])
             o["schema"] = .int(MenuFile.schema)
         default:
-            return no("schema \(schema): this Tacquin Config reads 1 and \(MenuFile.schema), so it does not open the file for writing")
+            return no("schema \(schema)\(schema > MenuFile.schema ? " (\(newer))" : ""): this Tacquin Config reads 1 and \(MenuFile.schema), so it does not open the file for writing")
         }
         return .success(MenuDoc(json: .object(o), home: home))
     }

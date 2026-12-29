@@ -34,7 +34,7 @@ Nothing to set up. It reads the open app's own menus.
 
 ![Tacquin Config: your menus on the left, the ring in the middle, and one question on the right: What should this do?](site/pictures/config.png)
 
-Click an item, choose what it does. Choose **Edit Menu…** in the menu-bar icon.
+Click an item, choose what it does. Choose **Edit Menu…** in the menu-bar icon. **Export or import…** there takes your menus to another Mac.
 
 ## Install
 

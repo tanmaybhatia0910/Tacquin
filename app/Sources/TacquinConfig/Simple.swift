@@ -20,10 +20,11 @@ final class SimplePage: NSObject {
     private(set) var pending: SimpleChoice?
     private(set) var list: [SetItem] = []
     /// `--selftest` stands in for the file dialogs.
-    var choosePath: (NSOpenPanel) -> URL? = { $0.runModal() == .OK ? $0.url : nil }
+    var choosePath: (NSSavePanel) -> URL? = { $0.runModal() == .OK ? $0.url : nil }
 
     let menuRows = MenuList(), addMenu = NSPopUpButton(frame: .zero, pullsDown: true)
     let dialRow = MenuRow(title: Simple.dialName, target: nil, action: #selector(pickedDial))
+    let transfer = NSPopUpButton(frame: .zero, pullsDown: true)
     let ring = OrbRing(), heading = NSTextField(labelWithString: ""), status = NSTextField(wrappingLabelWithString: "")
     let choicePopup = NSPopUpButton(), appPopup = NSPopUpButton(), optionPopup = NSPopUpButton()
     /// The menu in a place of the dial.
@@ -104,10 +105,14 @@ final class SimplePage: NSObject {
         dialRow.lightsItself = true
         dialRow.heightAnchor.constraint(equalToConstant: dialRow.intrinsicContentSize.height).isActive = true
         dialRow.image = Look.symbol("circle.grid.cross", 15, Look.text2)
+        transfer.addItems(withTitles: ["Export or import…", "Export Menus…", "Import Menus…"])
+        transfer.target = self
+        transfer.action = #selector(pickedTransfer)
+        (transfer.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
         let line = NSBox()
         line.boxType = .separator
-        let left = c.column([title, menus, trouble, troubleButton, addMenu, line, dialRow], spacing: 10)
-        c.span([menus, trouble, addMenu, line, dialRow], left)
+        let left = c.column([title, menus, trouble, troubleButton, addMenu, line, dialRow, transfer], spacing: 10)
+        c.span([menus, trouble, addMenu, line, dialRow, transfer], left)
 
         heading.font = .systemFont(ofSize: 17, weight: .semibold)
         heading.textColor = Look.text
@@ -185,7 +190,7 @@ final class SimplePage: NSObject {
 
         let side = GlassCard(left, inset: 12), panel = GlassCard(scroller(form), inset: 16)
         // A list's longest app name must not widen a column.
-        for p in [addMenu, choicePopup, dialPopup, appPopup, optionPopup, addApp] { c.flex(p) }
+        for p in [addMenu, transfer, choicePopup, dialPopup, appPopup, optionPopup, addApp] { c.flex(p) }
         for v in [side, centre, panel] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
         c.width(side, 188)
         c.width(panel, 272)
@@ -268,6 +273,7 @@ final class SimplePage: NSObject {
         history = History()
         pending = nil
         list = []
+        imported = nil
     }
 
     static let savedText = "Saved"
@@ -536,7 +542,12 @@ final class SimplePage: NSObject {
             refresh()
             return true
         }
-        guard save(next), let after = c.editor else { return false }
+        return take(next, over: before)
+    }
+
+    /// `next` in the place of `before`, saved, as one step to undo.
+    private func take(_ next: Editor, over before: Editor, keeping: Bool = false) -> Bool {
+        guard save(next, keeping: keeping), let after = c.editor else { return false }
         // Back over a repair would be back to a file that is never saved (menu.json.bak still has it).
         if after.doc.verdict.savable, !before.doc.verdict.savable { history = History() } else { history.did(before, after) }
         pending = nil
@@ -546,7 +557,7 @@ final class SimplePage: NSObject {
 
     /// Writes `next` as the menu file; what is on screen is always what is saved, so a failed save leaves the editor as it was. The one
     /// exception: of several mistakes in the file, those mended so far stay on screen unsaved, or nobody could get to the last.
-    private func save(_ next: Editor) -> Bool {
+    private func save(_ next: Editor, keeping: Bool = false) -> Bool {
         let before = c.editor
         c.editor = next
         if let before, !next.doc.verdict.savable, before.unsaved || next.doc.verdict.problems.isStrictSubset(of: before.doc.verdict.problems)
@@ -554,7 +565,7 @@ final class SimplePage: NSObject {
             say(Simple.unsaved, refused: true)
             return true
         }
-        switch c.write(force: false) {
+        switch c.write(force: false, keeping: keeping) {
         case .saved:
             say(SimplePage.savedText)
             return true
@@ -590,6 +601,58 @@ final class SimplePage: NSObject {
         guard save(now.going(to: then)) else { return }
         history.redid()
         refresh()
+    }
+
+    // MARK: Export and import
+
+    @objc func pickedTransfer(_ sender: Any?) { if transfer.indexOfSelectedItem == 1 { exportMenus() } else { importMenus() } }
+
+    /// Opens on the Desktop, or macOS would take the folder last used, which "Other…" makes Applications.
+    private func json<P: NSSavePanel>(_ panel: P) -> P {
+        panel.allowedContentTypes = [.json]
+        panel.directoryURL = .desktopDirectory
+        return panel
+    }
+
+    /// The menus as they are saved. What is only on screen is not among them, so then nothing is exported.
+    func exportMenus() {
+        guard c.editor != nil, finishTyping(), let e = c.editor else { return }
+        if e.unsaved || !e.doc.verdict.savable { say(Simple.notExported, refused: true); return }
+        if unfinished { say(Simple.notExportedYet, refused: true); return }
+        guard case .success(let disk) = MenuDisk.read(c.path), disk == c.onDisk else { say(Simple.notExportedChanged, refused: true); return }
+        let panel = json(NSSavePanel())
+        panel.nameFieldStringValue = Simple.exportName
+        guard let to = choosePath(panel)?.path else { return }
+        let why = MenuDisk.export(e.doc, to: to, menu: c.path)
+        say(why ?? Simple.exported, refused: why != nil)
+    }
+
+    /// The menus as the last import left them. While they are still that, another import (that was the wrong file) leaves the backup, which
+    /// holds the person's own; else it makes what it replaces the backup.
+    private var imported: JSON?
+
+    /// Another file's menus instead of all there are, after one question, as one change. `MenuDisk.menus` lets through only what can be saved:
+    /// `save` would show the rest on screen.
+    func importMenus() {
+        guard c.editor != nil, finishTyping(), let url = choosePath(json(NSOpenPanel())) else { return }
+        let doc: MenuDoc
+        switch MenuDisk.menus(in: url.path, home: c.home) {
+        case .failure(let r): say(r.text, refused: true); return
+        case .success(let d): doc = d
+        }
+        guard let shown = c.editor else { return }
+        if shown.going(to: Editor(doc)).doc.json == shown.doc.json { say(Simple.sameMenus); return }
+        let undo = shown.doc.verdict.savable
+        guard c.confirm(Simple.importQuestion(url.lastPathComponent), "Replace", more: undo ? Simple.importUndo : Simple.importOverMistake),
+              let now = c.editor else { return }
+        let copy = c.onDisk.map { MenuDisk.keep($0, beside: c.path) }
+        if case .some(nil) = copy { say(Simple.notKept, refused: true); return }
+        guard take(now.going(to: Editor(doc)), over: now, keeping: now.doc.json != imported) else {
+            if case let made?? = copy { unlink(made) }       // nothing was replaced
+            return
+        }
+        imported = c.editor?.doc.json
+        say(undo ? Simple.imported : Simple.importedOnly)
     }
 
     /// Moves about the menus; nothing in the file changes.

@@ -79,16 +79,16 @@ enum SetupTests {
 
     static func rows(_ t: Checker) {
         t.section("setup: one step at a time, whatever is done left out; once until dismissed on a first launch, and whenever a permission is missing")
-        t.check(Setup.isWanted(first: true, missing: []) && Setup.isWanted(first: true, missing: all) && Setup.isWanted(first: false, missing: [.inputMonitoring])
+        t.check(Setup.isWanted(first: true, missing: []) && Setup.isWanted(first: true, missing: all) && Setup.isWanted(first: false, missing: all)
                 && !Setup.isWanted(first: false, missing: []), "wanted: first launch with nothing missing too; later only while something is missing")
         t.check(Setup.title(missing: []) == "Welcome to Tacquin" && Setup.title(missing: [.accessibility]) == "Tacquin needs permission", "the title says which")
         func steps(_ first: Bool, _ missing: [Permission], _ c: [GestureConflict] = [], _ path: String? = app) -> [SetupStep] {
             Setup.steps(SetupNow(first: first, missing: missing, conflicts: c, now: 0), appPath: path)
         }
-        t.check(steps(true, all, GestureConflict.allCases) == [.permission(.accessibility), .permission(.inputMonitoring), .conflict(.lookUp), .conflict(.threeFingerDrag), .tryIt],
-                "first launch: Accessibility, Input Monitoring, each trackpad setting, then try it")
-        t.check(steps(true, []) == [.tryIt] && steps(true, [.inputMonitoring]) == [.permission(.inputMonitoring), .tryIt], "what is done is not a step")
-        t.check(steps(false, [.inputMonitoring], GestureConflict.allCases) == [.permission(.inputMonitoring)] && steps(false, [], GestureConflict.allCases).isEmpty,
+        t.check(steps(true, all, GestureConflict.allCases) == [.permission(.accessibility), .conflict(.lookUp), .conflict(.threeFingerDrag), .tryIt],
+                "first launch: Accessibility, each trackpad setting, then try it")
+        t.check(steps(true, []) == [.tryIt] && steps(true, all) == [.permission(.accessibility), .tryIt], "what is done is not a step")
+        t.check(steps(false, all, GestureConflict.allCases) == [.permission(.accessibility)] && steps(false, [], GestureConflict.allCases).isEmpty,
                 "taken away later: only the missing one, and nothing at all once it is back")
         let odd = ["/Volumes/Tacquin/Tacquin.app", "/private/var/folders/ab/T/AppTranslocation/0C-1/d/Tacquin.app"]
         t.check(odd.allSatisfy { steps(true, all, [.lookUp], $0) == [.move] && steps(false, all, [], $0) == [.move] && steps(true, [], [], $0) == [.move] }
@@ -98,29 +98,27 @@ enum SetupTests {
 
         var d = Drive(conflicts: [.lookUp])
         let one = d.screen()
-        t.check(one?.step == .permission(.accessibility) && one?.ticked == false && one?.position == 1 && one?.count == 4 && one?.main?.title == "Open Settings", "step 1 of 4", "\(String(describing: one))")
+        t.check(one?.step == .permission(.accessibility) && one?.ticked == false && one?.position == 1 && one?.count == 3 && one?.main?.title == "Open Settings", "step 1 of 3", "\(String(describing: one))")
         t.check(d.poll() == one, "nothing changed: the same screen, so it is not drawn anew")
-        d.missing = [.inputMonitoring]
+        t.check(!d.press().isEmpty, "Open Settings")
+        d.missing = []                                     // before the next poll, as quick as it can be
         let tick = d.poll(), again = d.screen()
         t.check(tick?.step == .permission(.accessibility) && tick?.ticked == true && tick?.position == 1 && tick?.main == nil && tick?.title == "Accessibility is on"
                 && tick?.picture == .toggle(setting: "Privacy & Security  \u{203A}  Accessibility", name: "Tacquin", on: true), "switched on: a tick on that step", "\(String(describing: tick))")
         t.check(again == tick, "a second look within the same poll keeps the tick (grantsChanged, then the poll itself)")
+        d.now += SetupFlow.tick - 0.01
+        t.check(d.screen() == tick, "given at once after Open Settings: the step stays, ticked, whatever polls come between (owner, 2026-12-29: it was gone within a second)")
+        d.now -= SetupFlow.tick - 0.01
         let two = d.poll()
-        t.check(two?.step == .permission(.inputMonitoring) && two?.position == 2 && two?.ticked == false, "the next poll goes on by itself")
-        d.missing = []
-        t.check(d.poll()?.ticked == true && d.poll()?.step == .conflict(.lookUp), "then the trackpad setting")
+        t.check(two?.step == .conflict(.lookUp) && two?.position == 2 && two?.ticked == false, "the next poll goes on by itself, to the trackpad setting")
         d.conflicts = []
         t.check(d.poll()?.title == "That setting is changed" && d.poll()?.step == .tryIt, "changed in System Settings: a tick too, then try it")
 
-        var both = Drive()
-        _ = both.screen()
-        both.missing = []
-        t.check(both.poll()?.step == .permission(.accessibility) && both.poll()?.step == .tryIt, "Accessibility turned out to give both: step 2 never shows")
-        var back = Drive(first: true, missing: [.inputMonitoring])
-        t.check(back.screen()?.position == 2 && back.screen()?.count == 3, "opened again by macOS after step 1: carries on at step 2 of 3")
+        var back = Drive(first: true, missing: [])
+        t.check(back.screen()?.position == 2 && back.screen()?.count == 2, "opened again after step 1: carries on at step 2 of 2")
         var undone = Drive()
         _ = undone.screen()
-        undone.missing = [.inputMonitoring]
+        undone.missing = []
         _ = undone.poll()
         undone.missing = all
         t.check(undone.screen()?.ticked == false && undone.screen()?.step == .permission(.accessibility), "switched off again at once: no tick")
@@ -158,12 +156,9 @@ enum SetupTests {
         for path in [app, nil] {
             var d = Drive(path)
             let a = d.screen()
-            d.missing = [.inputMonitoring]
-            _ = d.poll()
-            let i = d.poll(), who = path == nil ? "your terminal app" : "Tacquin"
-            t.check(a?.text.contains("\(who) under Accessibility") == true && i?.text.contains("\(who) under Input Monitoring") == true && i?.text.contains("will then quit. Click Quit & Reopen") == true && i?.note?.contains("never records what you type") == true,
-                    "\(path == nil ? "terminal" : "app"): the exact setting, for \(who); it says before the switch that the app will quit, and how it comes back (owner, 2026-12-29)", "\(String(describing: i))")
-            t.check([a, i].allSatisfy { $0?.second?.title == "Quit Tacquin" && $0?.closable == false }, "a permission is missing: not closable, but Quit is in sight")
+            let who = path == nil ? "your terminal app" : "Tacquin"
+            t.check(a?.text.contains("\(who) under Accessibility") == true, "\(path == nil ? "terminal" : "app"): the exact setting, for \(who)", "\(String(describing: a))")
+            t.check(a?.second?.title == "Quit Tacquin" && a?.closable == false, "a permission is missing: not closable, but Quit is in sight")
         }
         var c = Drive(missing: [], conflicts: GestureConflict.allCases)
         for g in GestureConflict.allCases {
@@ -188,17 +183,15 @@ enum SetupTests {
         t.section("setup: macOS is asked only on the press, and only for the missing permission of the step on show")
         var d = Drive()
         t.check(d.press() == [.ask(.accessibility), .open(Permission.accessibility.settingsURL)], "step 1: asks for Accessibility, then opens its pane")
-        t.check(d.press(read: [.inputMonitoring]) == [.open(Permission.accessibility.settingsURL)], "given since the last poll: not asked again")
+        t.check(d.press(read: []) == [.open(Permission.accessibility.settingsURL)], "given since the last poll: not asked again")
         let stale = d.screen()?.main
-        d.missing = [.inputMonitoring]
+        t.check(d.press(second: true) == [.quit], "Quit only quits")
+        d.missing = []
         _ = d.poll()
         t.check(stale.map { d.flow.press($0, missing: all).isEmpty } == true, "during the tick there is nothing to ask for")
-        _ = d.poll()
-        t.check(d.press(read: all) == [.ask(.inputMonitoring), .open(Permission.inputMonitoring.settingsURL)], "step 2: Input Monitoring only, even with both missing")
-        t.check(d.press(second: true) == [.quit], "Quit only quits")
         var asked: [SetupAct] = []
         for path in [app, nil, "/Volumes/T/Tacquin.app"] {
-            for missing in [[], [.accessibility], [.inputMonitoring], all] as [[Permission]] {
+            for missing in [[], all] {
                 for first in [true, false] {
                     var x = Drive(path, first: first, missing: missing, conflicts: GestureConflict.allCases)
                     for _ in 0..<12 {
@@ -213,17 +206,19 @@ enum SetupTests {
             }
         }
         t.check(asked.isEmpty, "every screen, every button: no other press asks for anything", "\(asked)")
-        // The two calls that can raise macOS's own window: once each in the source, in Permissions.ask, which only RunMode's `.ask` runs.
+        // The call that can raise macOS's own window: once in the source, in Permissions.ask, which only RunMode's `.ask` runs. And nothing that
+        // Input Monitoring is about: no request for it, no tap that asks for keys.
         let src = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         var uses: [String] = []
         for dir in ["App", "Platform", "InputCore", "HUD", "ClipCapture", "ObjectModel", "ShellCore"] {
             for case let f as URL in FileManager.default.enumerator(at: src.appendingPathComponent(dir), includingPropertiesForKeys: nil) ?? .init() where f.pathExtension == "swift" {
                 for line in ((try? String(contentsOf: f, encoding: .utf8)) ?? "").split(separator: "\n") where !line.drop(while: { $0 == " " }).hasPrefix("//") {
-                    for call in ["AXIsProcessTrustedWithOptions(", "CGRequestListenEventAccess(", "Permissions.ask("] where line.contains(call) { uses.append("\(f.lastPathComponent) \(call)") }
+                    if line.contains("mask(["), line.contains(".key") || line.contains(".flagsChanged") { uses.append("\(f.lastPathComponent) key tap") }
+                    for call in ["AXIsProcessTrustedWithOptions(", "ListenEventAccess(", "Permissions.ask("] where line.contains(call) { uses.append("\(f.lastPathComponent) \(call)") }
                 }
             }
         }
-        t.check(uses.sorted() == ["Permissions.swift AXIsProcessTrustedWithOptions(", "Permissions.swift CGRequestListenEventAccess(", "RunMode.swift Permissions.ask("], "one place in the source asks macOS, and one place calls it", "\(uses)")
+        t.check(uses.sorted() == ["Permissions.swift AXIsProcessTrustedWithOptions(", "RunMode.swift Permissions.ask("], "one place in the source asks macOS, and one place calls it; none asks for keys", "\(uses)")
     }
 
     static func tile(_ t: Checker) {
@@ -235,14 +230,9 @@ enum SetupTests {
         let w = d.screen()
         t.check(drags(w) && w?.floats == true && w?.main?.title == "Open Settings" && w?.note?.contains("click + under the list and choose Tacquin in Applications") == true,
                 "opened, still off: the app to drag, + as the second way, and the window stays above Settings", "\(String(describing: w))")
-        d.missing = [.inputMonitoring]
-        t.check(!drags(d.poll()) && d.screen()?.floats == true, "switched on: the tick, no tile")
-        t.check(!drags(d.poll()) && d.screen()?.floats == true, "step 2 has its own turn: no tile before its Settings is opened; still above Settings, so it is seen")
-        _ = d.press()
-        t.check(drags(d.screen()), "step 2, opened: the tile")
         d.missing = []
-        _ = d.poll()
-        t.check(d.poll()?.floats == false && d.screen()?.step == .tryIt, "both given: a normal window again")
+        t.check(!drags(d.poll()) && d.screen()?.floats == true, "switched on: the tick, no tile, still above Settings, so it is seen")
+        t.check(d.poll()?.floats == false && d.screen()?.step == .tryIt, "then a normal window again")
         t.check(w?.note?.contains("Already on?") == true, "still waiting with the switch perhaps on: it says what to do then, so nobody is stuck", "\(String(describing: w?.note))")
         var c = Drive(missing: [], conflicts: GestureConflict.allCases)
         t.check(c.screen()?.floats == false && !c.press().isEmpty && c.screen()?.floats == true, "a trackpad setting: above Settings once it was opened")
@@ -266,7 +256,7 @@ enum SetupTests {
             var c = RunConditions()
             (c.tapEnabled, c.missing) = (true, [m])
             return !c.armed && !DropRules.opens(on: true, dry: false, armed: c.armed, ringOpen: false, up: false)
-        }, "while either permission is missing no shake or tap opens the drop ring, even switched on")
+        }, "while a permission is missing no shake or tap opens the drop ring, even switched on")
         var watch = DragWatch(idle: 5)
         t.check(watch.isFileDrag(button: true, count: 6, types: ["public.file-url"]), "the drag's file stays on macOS's drag pasteboard afterwards")
         watch.ended(count: 6)

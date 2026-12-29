@@ -11,8 +11,8 @@ Report privately through GitHub's private vulnerability reporting: open the repo
 ## What Tacquin can do
 
 - It has Accessibility access, so it can see and act on other apps' windows.
-- It installs an event tap that swallows clicks and holds the pointer while the ring is open. With the two-finger wheel on, it also swallows trackpad scrolls.
-- With Input Monitoring it notices key presses (only whether one is Escape) and scrolls.
+- It installs an event tap that swallows clicks and holds the pointer while the ring is open. With the two-finger wheel on, it also swallows trackpad scrolls then: a two-finger swipe switches rings.
+- While the ring is open it notices scrolls, and that a key was pressed, never which one. It does not receive what you type in other apps, and does not ask for Input Monitoring.
 - It opens the apps, links and files named in your menu file.
 - While you drag something, a three-finger tap makes it check whether you are dragging files. With the Drop ring on, it also reads where they are, and whether Escape is down while the ring is up.
 - With the Drop ring on, it moves or copies the files you drop on it into Desktop, Documents or Downloads, opens them in an app, or hands them to AirDrop.

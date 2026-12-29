@@ -1,9 +1,11 @@
-// Slice 2 self-tests: InputCore (pure) and the atomics-only parts of Platform (Gate, FrameRing, SPSCRing).
-// SAFETY: nothing here installs an event tap, touches the pointer (PointerFreeze is never called), opens a window
-// or loads MultitouchSupport. Only plain data structures are exercised.
+// Slice 2 self-tests: InputCore (pure) and the atomics-only parts of Platform (Gate, FrameRing, SPSCRing), and the Input side's key check.
+// SAFETY: nothing here installs an event tap, freezes or moves the pointer (a release with nothing frozen or hidden changes two
+// atomics and calls nothing), opens a window, loads MultitouchSupport or reads the keyboard (the key count is made up).
+import Foundation
 import InputCore
 import Platform
 import ShellCore
+import Synchronization
 import TapCore
 
 enum InputTests {
@@ -20,6 +22,7 @@ enum InputTests {
         stats(t)
         gate(t)
         tapOwnership(t)
+        keys(t)
         frameRing(t)
     }
 
@@ -81,10 +84,8 @@ enum InputTests {
             o.forgetReleased { $0 == 1 }   // left was released while the tap was disabled; right is still down
             t.check(!o.owns(0) && o.owns(1), "after a tap disable, ownership of buttons no longer down is dropped")
         }
-        t.check(ListenRouter.shellEvent(.keyDown(isEscape: true)) == .escapeKey
-                && ListenRouter.shellEvent(.keyDown(isEscape: false)) == .otherKeyDown
-                && ListenRouter.shellEvent(.scroll) == .scroll && ListenRouter.escapeKeyCode == 53,
-                "listen tap: Escape, other key and scroll map to the reducer's events (no key data carried)")
+        t.check(ListenRouter.shellEvent(.keyDown) == .otherKeyDown && ListenRouter.shellEvent(.scroll) == .scroll && ListenRouter.escapeKeyCode == 53,
+                "a key (Escape is one like any other) and a scroll map to the reducer's events (no key data carried)")
     }
 
     /// design notes as a property over 20 000 pseudo-random events: an up (or drag) is swallowed only if the
@@ -478,6 +479,73 @@ enum InputTests {
         t.check(!ListenRouter.scrollMoves(0, 0, 0, 0, 0, 0) && ListenRouter.scrollMoves(0, 0, 0, 0.25, 0, 0)
                 && ListenRouter.scrollMoves(0, 0, 0, 0, 0, -1) && ListenRouter.scrollMoves(.nan),
                 "scroll_close 'moved': any nonzero delta field; all zero is phase-only; NaN counts as moved")
+    }
+
+    /// Owner, 2026-12-29: no Input Monitoring. The real Input side without its taps: a made-up key count, a real gate, and Main never answering.
+    static func keys(_ t: Checker) {
+        t.section("keys: any press while the ring is open closes it, told from macOS's count of presses alone")
+        t.check(!ListenRouter.keyPressed(count: 7, atOpen: 7) && ListenRouter.keyPressed(count: 8, atOpen: 7) && ListenRouter.keyPressed(count: 90, atOpen: 7),
+                "a press is a count that is no longer the one at the open")
+        t.check(ListenRouter.keyPressed(count: 0, atOpen: .max) && ListenRouter.keyPressed(count: 2, atOpen: .max - 1) && !ListenRouter.keyPressed(count: .max, atOpen: .max),
+                "the count wraps round: still a press")
+
+        final class Fake: Sendable {
+            let count = Atomic<UInt32>(.max), reads = Atomic<Int>(0)
+            let posted = Mutex<[ShellEvent]>([])
+        }
+        let f = Fake(), gate = Gate()
+        let input = EventTapThread(gate: gate, ring: FrameRing(), engine: .shared, posts: .init(
+            mouseDown: { _, _, _ in }, listened: { e in f.posted.withLock { $0.append(e) } }, forcedClose: { _ in }, dragEnded: {}),
+            keyDowns: { f.reads.add(1, ordering: .relaxed); return f.count.load(ordering: .acquiring) })
+        func press() { f.count.wrappingAdd(1, ordering: .releasing) }          // wraps, as the first one here does
+        func posted() -> [ShellEvent] { f.posted.withLock { $0 } }
+        /// As Touch and then Main do.
+        func open() {
+            let now = MachClock.now()
+            if let g = gate.openIfClosed(at: now) { gate.acknowledge(generation: g, at: now) }
+            input.setListening(true)
+        }
+        press()
+        input.keyCheck()
+        t.check(f.reads.load(ordering: .relaxed) == 0 && posted().isEmpty, "ring closed: the count is not even read")
+        f.count.store(.max, ordering: .releasing)
+        open()
+        input.keyCheck()
+        t.check(gate.isOpen && posted().isEmpty, "keys from before the open do not close it")
+        press()
+        input.keyCheck()
+        t.check(!gate.isOpen, "a key: the gate is closed when the check returns, with Main not asked")
+        t.check(posted() == [.otherKeyDown], "Main is told once, and only that it was a key", "\(posted())")
+        press()
+        input.keyCheck()
+        t.check(posted().count == 1, "the next keys go unread")
+        open()
+        input.keyCheck()
+        t.check(gate.isOpen && posted().count == 1, "the next open starts from the count as it is then")
+        press()
+        input.watchdogCheck(now: MachClock.now())
+        t.check(!gate.isOpen && posted().count == 2, "the same look comes with every mouse event before it is routed, so a click after a key is the app's")
+
+        // The timer alone, on a run loop of its own: it idles at 200 ms while the ring is closed, and an open must not wait for that.
+        let ready = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            input.startWatchdogTimer(on: CFRunLoopGetCurrent())
+            ready.signal()
+            CFRunLoopRun()
+        }
+        ready.wait()
+        var waits: [Double] = []
+        for _ in 0..<5 {
+            Thread.sleep(forTimeInterval: 0.21)                        // back on the slow cadence
+            open()
+            Thread.sleep(forTimeInterval: 0.04)                        // past the first look, into the 25 ms beat
+            press()
+            let from = MachClock.now()
+            while gate.isOpen, MachClock.now() - from < 1 { usleep(500) }
+            waits.append((MachClock.now() - from) * 1000)
+        }
+        input.stop()
+        t.check(waits.sorted()[2] < 50, "a key soon after the open: closed by the timer within its 25 ms, not the closed ring's 200", "ms: \(waits)")
     }
 
     static func frameRing(_ t: Checker) {

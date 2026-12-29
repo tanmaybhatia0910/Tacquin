@@ -1,7 +1,7 @@
 #!/bin/bash
 # OWNER ONLY, once (slice 9, R18). Creates a self-signed code-signing certificate and key named 'Tacquin Dev' in the
 # login keychain, so scripts/build-app.sh signs every build with the same identity and macOS keeps Tacquin's
-# Accessibility and Input Monitoring grants across rebuilds. Idempotent: if the identity is there, nothing is done.
+# Accessibility grant across rebuilds. Idempotent: if the identity is there, nothing is done.
 # Local only: no network, no Apple account, nothing leaves this Mac. No trust setting is added (codesign needs the
 # key, not trust), so this certificate vouches for nothing outside Tacquin's own signature.
 set -euo pipefail

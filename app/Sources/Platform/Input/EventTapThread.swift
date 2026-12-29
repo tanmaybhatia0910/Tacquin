@@ -2,10 +2,9 @@
 //   (1) the ACTIVE tap: mouse down, up and dragged for every button. Nothing else (S7 F1, docs/16 §2 change 1).
 //       It decides swallow or pass from the Gate alone (InputCore.TapRouter); a swallowed down owns its button until
 //       its up, so an up is swallowed only if its down was (design notes, 11 §2 C12).
-//   (2) a LISTEN-ONLY tap for key-down and scroll, created once at launch DISABLED, enabled by Main when it
-//       acknowledges an open and disabled at close. While the HUD is closed this process receives no key events.
-//       On a key-down or scroll it closes the gate; the event has already passed through (Escape too).
-//   (3) the watchdog (Watchdog.swift), on a timer and inline on every mouse event.
+//   (2) a LISTEN-ONLY tap for scroll, created once at launch DISABLED, enabled by Main when it acknowledges an open and
+//       disabled at close. On a scroll it closes the gate; the event has already passed through.
+//   (3) the watchdog (Watchdog.swift), on a timer and inline on every mouse event, and with it the key check (`keyCheck`).
 //   (4) the MOVE tap (2026-11-21, docs/14 §7.5's warp-back fallback): an active tap on mouse-moved only, created once at
 //       launch DISABLED and switched with the listen tap, so it is on only while the HUD is open. While the gate is open and
 //       the pointer frozen (InputCore.PointerHold) it drops every move, and each dropped move or swallowed drag warps the
@@ -15,9 +14,9 @@
 //       (InputCore.ScrollOwnership): a trackpad scroll is dropped while a wheel ring is open (Main publishes `wheelRing`),
 //       else passed and closing as (2) did. While it is on, (2) leaves scrolls to it; refused, missing or disabled by macOS,
 //       (2) closes on every scroll as before.
-// Key privacy (13 §4): from a key event this file reads exactly two facts, "is it a key-down" (the event type) and
-// "is its key code Escape". Nothing of a key is stored, logged or forwarded; Main receives only .escapeKey or
-// .otherKeyDown, and no time is recorded for them.
+// Key privacy (13 §4): no tap asks for key events, so this process never receives one, and needs no Input Monitoring (owner,
+// 2026-12-29). While the HUD is open it compares macOS's count of key presses with the count at the open: that a key was pressed is all
+// it can know. Main receives only .otherKeyDown, and no time is recorded for it.
 import AppKit
 import CoreGraphics
 import Foundation
@@ -30,7 +29,7 @@ public final class EventTapThread: @unchecked Sendable {
     public struct Posts: Sendable {
         /// A swallowed mouse-down: button number, arrival (s), the pad state read for it (left button only).
         public var mouseDown: @Sendable (Int, Double, PadFrameState?) -> Void
-        /// .escapeKey, .otherKeyDown or .scroll from the listen-only tap (a scroll from the move tap too). No key data.
+        /// .otherKeyDown from the key check, or .scroll from the listen-only tap or the move tap. No key data.
         public var listened: @Sendable (ShellEvent) -> Void
         /// The Input thread closed the gate itself (13 §5 rows 1–3, 9).
         public var forcedClose: @Sendable (GateForceReason) -> Void
@@ -44,19 +43,15 @@ public final class EventTapThread: @unchecked Sendable {
         }
     }
 
-    public enum StartResult: Sendable, Equatable {
-        case ok
-        /// The listen-only key/scroll tap was refused (Input Monitoring?). Nothing was installed: a swallowing mode
-        /// without Escape, key and scroll close is refused (conservative).
-        case listenRefused
-        /// The active tap was refused (Accessibility). Nothing is installed.
-        case activeRefused
-    }
-
     let gate: Gate
     let ring: FrameRing
     let engine: TouchEngine
     let posts: Posts
+    /// macOS's count of key-downs since the Mac started, autorepeat and the brightness and volume keys not among them (CGEventSource.h).
+    /// Needs no permission (measured 2026-12-29) and costs under a microsecond.
+    let keyDowns: @Sendable () -> UInt32
+    /// That count when listening began.
+    let keysAtOpen = Atomic<UInt32>(0)
 
     public let tapDisabledCount = Atomic<Int>(0)
     public let swallowedDowns = Atomic<Int>(0)
@@ -84,7 +79,7 @@ public final class EventTapThread: @unchecked Sendable {
     private(set) var activePort: CFMachPort?
     private(set) var listenPort: CFMachPort?
     private(set) var movePort: CFMachPort?
-    private var runLoop: CFRunLoop?
+    var runLoop: CFRunLoop?
     private var thread: Thread?
     var owned = ButtonOwnership()
     var scrolls = ScrollOwnership()
@@ -95,11 +90,14 @@ public final class EventTapThread: @unchecked Sendable {
     /// The move tap's callback durations (each may include a warp), apart so the click numbers keep their meaning.
     public private(set) var moveCallbackTimes = LatencyHistogram()
 
-    public init(gate: Gate, ring: FrameRing, engine: TouchEngine, posts: Posts) {
+    /// `keyDowns`: made up by the selftest, which has no taps either.
+    public init(gate: Gate, ring: FrameRing, engine: TouchEngine, posts: Posts,
+                keyDowns: @escaping @Sendable () -> UInt32 = { CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown) }) {
         self.gate = gate
         self.ring = ring
         self.engine = engine
         self.posts = posts
+        self.keyDowns = keyDowns
     }
 
     static let mouseTypes: [CGEventType] = [.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown,
@@ -108,17 +106,16 @@ public final class EventTapThread: @unchecked Sendable {
         types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << CGEventMask($1.rawValue)) }
     }
 
-    /// Creates both taps on a new thread with its own run loop. The listen tap is created first; if macOS refuses it,
-    /// the active tap is never created.
-    public func start() -> StartResult {
+    /// Creates the taps on a new thread with its own run loop. False: macOS refused one (Accessibility), and nothing is installed. The
+    /// listen tap is created first; without it the active tap never is (no swallowing mode without scroll close: conservative).
+    public func start() -> Bool {
         let ready = DispatchSemaphore(value: 0)
-        let result = Atomic<Int>(2)   // 0 ok, 1 listen refused, 2 active refused
+        let ok = Atomic<Bool>(false)
         let t = Thread { [self] in
             let refcon = Unmanaged.passUnretained(self).toOpaque()
             guard let lp = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
-                                             eventsOfInterest: EventTapThread.mask([.keyDown, .scrollWheel]),
+                                             eventsOfInterest: EventTapThread.mask([.scrollWheel]),
                                              callback: listenTapCallback, userInfo: refcon) else {
-                result.store(1, ordering: .releasing)
                 ready.signal()
                 return
             }
@@ -127,7 +124,6 @@ public final class EventTapThread: @unchecked Sendable {
                                              eventsOfInterest: EventTapThread.mask(EventTapThread.mouseTypes),
                                              callback: activeTapCallback, userInfo: refcon) else {
                 CFMachPortInvalidate(lp)
-                result.store(2, ordering: .releasing)
                 ready.signal()
                 return
             }
@@ -144,13 +140,12 @@ public final class EventTapThread: @unchecked Sendable {
             safetyActiveTap = ap
             safetyMoveTap = mp
             let rl: CFRunLoop = CFRunLoopGetCurrent()
-            runLoop = rl
             CFRunLoopAddSource(rl, CFMachPortCreateRunLoopSource(kCFAllocatorDefault, lp, 0), .commonModes)
             CFRunLoopAddSource(rl, CFMachPortCreateRunLoopSource(kCFAllocatorDefault, ap, 0), .commonModes)
             if let mp { CFRunLoopAddSource(rl, CFMachPortCreateRunLoopSource(kCFAllocatorDefault, mp, 0), .commonModes) }
             startWatchdogTimer(on: rl)
             CGEvent.tapEnable(tap: ap, enable: true)
-            result.store(0, ordering: .releasing)
+            ok.store(true, ordering: .releasing)
             ready.signal()
             CFRunLoopRun()
         }
@@ -159,21 +154,29 @@ public final class EventTapThread: @unchecked Sendable {
         thread = t
         t.start()
         ready.wait()
-        switch result.load(ordering: .acquiring) {
-        case 0: return .ok
-        case 1: return .listenRefused
-        default: return .activeRefused
-        }
+        return ok.load(ordering: .acquiring)
     }
 
-    /// Any thread. Enables or disables the listen-only key/scroll tap and the move tap (4) together, so every close that
-    /// stops listening also stops dropping moves and scrolls (and forgets the wheel ring). Never enables after a safety restore.
+    /// Any thread. Starts or stops the key check, the listen-only scroll tap and the move tap (4) together, so every close that
+    /// stops listening also stops dropping moves and scrolls (and forgets the wheel ring). Never starts after a safety restore.
     public func setListening(_ on: Bool) {
         let enable = on && !safetyTripped.load(ordering: .acquiring)
-        if !enable { wheelRing.store(false, ordering: .releasing) }
+        if enable { keysAtOpen.store(keyDowns(), ordering: .relaxed) } else { wheelRing.store(false, ordering: .releasing) }
         listening.store(enable, ordering: .releasing)
         if let p = listenPort { CGEvent.tapEnable(tap: p, enable: enable) }
         if let p = movePort { CGEvent.tapEnable(tap: p, enable: enable) }
+        // The timer may be up to 200 ms away (closed cadence). Set on its own thread, so that its handler cannot put the slow date back.
+        if enable, let rl = runLoop, let t = timer {
+            CFRunLoopPerformBlock(rl, CFRunLoopMode.commonModes.rawValue) { CFRunLoopTimerSetNextFireDate(t, CFAbsoluteTimeGetCurrent()) }
+            CFRunLoopWakeUp(rl)
+        }
+    }
+
+    /// Any thread. A key pressed since listening began closes the ring (11 §2); the key itself went to the app. Looked at every 25 ms, on
+    /// every mouse event before it is routed (`watchdogCheck`), and by Main before a lift may pick (12 §8).
+    public func keyCheck() {
+        guard listening.load(ordering: .acquiring), ListenRouter.keyPressed(count: keyDowns(), atOpen: keysAtOpen.load(ordering: .relaxed)) else { return }
+        listenClose(.keyDown)
     }
 
     /// Whether the move tap (4) exists (Main logs it with `taps_installed`).
@@ -329,16 +332,9 @@ public final class EventTapThread: @unchecked Sendable {
         }
         // Not listening (an event queued before the tap was disabled): read nothing at all.
         guard listening.load(ordering: .acquiring) else { return }
-        switch type {
-        case .keyDown:
-            listenClose(.keyDown(isEscape: event.getIntegerValueField(.keyboardEventKeycode) == ListenRouter.escapeKeyCode))
-        case .scrollWheel:
-            // (4) decides scrolls while it is on (it may drop one); refused, missing or disabled, every scroll closes here.
-            if let mp = movePort, CGEvent.tapIsEnabled(tap: mp) { return }
-            scrollClose(event)
-        default:
-            return
-        }
+        // (4) decides scrolls while it is on (it may drop one); refused, missing or disabled, every scroll closes here.
+        if let mp = movePort, CGEvent.tapIsEnabled(tap: mp) { return }
+        scrollClose(event)
     }
 
     /// A scroll closes the HUD and passes (11 §2), from (2) or (4).
@@ -357,7 +353,7 @@ public final class EventTapThread: @unchecked Sendable {
     }
 
     private func listenClose(_ input: ListenInput) {
-        // Stop listening first, then close the gate and free the pointer on this thread (Main may be stuck).
+        // Stop listening first, then close the gate and free the pointer on the calling thread (Main may be stuck).
         // SPEC NOTE: 16 §2 change 1 says the listener closes the gate; releasing the pointer here as well extends
         // 13 §5's "from Input in rows 1–2" to key and scroll (fail open, idempotent; Main releases it again).
         setListening(false)

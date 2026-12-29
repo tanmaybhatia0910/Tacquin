@@ -3,9 +3,10 @@
 // Active (swallowing) tap: mouse down, up and dragged, for left, right and other buttons. Nothing else.
 //   gate closed: pass everything (except the up and drags of a down that was swallowed).
 //   gate open:   swallow every down; a swallowed down owns its button until its up.
-// Listen-only tap (enabled only while the HUD is open): key-down and scroll close the gate; the event has already
-// passed through. Escape passes through like any other key (S7 F1 change 2). While the move tap is on it decides
-// scrolls instead (ScrollOwnership: a trackpad scroll on a wheel ring is dropped, else passed and closing).
+// Listen-only tap (enabled only while the HUD is open): a scroll closes the gate; the event has already passed through. While the
+// move tap is on it decides scrolls instead (ScrollOwnership: a trackpad scroll on a wheel ring is dropped, else passed and closing).
+// Keys: no tap asks for them (owner, 2026-12-29: no Input Monitoring). While the HUD is open macOS's count of key presses is compared
+// with the count at the open; Escape is a key like any other, and every key reaches the app.
 // design notes: a mouse-up is swallowed only if its mouse-down was.
 import ShellCore
 
@@ -66,21 +67,23 @@ public enum TapRouter {
     public static func dragging(_ kind: MouseKind, swallowed: Bool) -> Bool { kind == .dragged && !swallowed }
 }
 
-/// What the listen-only tap saw. Built from exactly two facts of a key event: it is a key-down, and whether its
-/// key code is Escape (13 §4 key privacy). Nothing else of the key is read, kept, logged or forwarded.
+/// What closed the gate from the listening side. Of a key only that one was pressed (13 §4 key privacy): which one is never known.
 public enum ListenInput: Sendable, Equatable {
-    case keyDown(isEscape: Bool)
+    case keyDown
     case scroll
 }
 
 public enum ListenRouter {
-    /// macOS virtual key code of Escape (kVK_Escape).
+    /// macOS virtual key code of Escape (kVK_Escape), for the drop ring: the only key ever read by name.
     public static let escapeKeyCode: Int64 = 53
+
+    /// `count`: macOS's running count of key-downs. Not equal rather than greater: it wraps round.
+    public static func keyPressed(count: UInt32, atOpen: UInt32) -> Bool { count != atOpen }
 
     /// The reducer event for a listened input. Carries no key data.
     public static func shellEvent(_ i: ListenInput) -> ShellEvent {
         switch i {
-        case .keyDown(let esc): return esc ? .escapeKey : .otherKeyDown
+        case .keyDown: return .otherKeyDown
         case .scroll: return .scroll
         }
     }
@@ -100,7 +103,7 @@ public enum TapOwnership {
 }
 
 /// docs/11 §15, owner ruling A (2026-11-26; replaces slice 3a's pair-level rule): while a wheel ring is open every trackpad
-/// scroll is dropped and the HUD stays, since two fingers on the pad are the wheel (their circling moves the centroid). A
+/// scroll is dropped and the HUD stays, since two fingers on the pad are the dial (their swipe is a scroll to macOS). A
 /// mouse wheel (neither phase) still closes, and so does every scroll on any other ring (11 §2). Main publishes the ring-level
 /// flag at the open, before the tap is enabled: the pair-level flag of slice 3a came after the pad frame, so the pair's first
 /// scroll closed the ring (run log 2026-11-26 21:45, 4 of 5 opens). A dropped gesture owns the rest of it (its later phases

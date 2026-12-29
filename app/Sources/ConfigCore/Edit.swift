@@ -118,7 +118,7 @@ extension MenuDoc {
         case .dial(let menus):
             if let n = menus?.count {
                 guard n >= WheelParams.menus.lowerBound else { return no("the dial holds at least 2 menus") }
-                guard n <= WheelParams.menus.upperBound else { return no("the dial holds at most 6 menus") }
+                guard n <= WheelParams.menus.upperBound else { return no("the dial holds at most \(WheelParams.menus.upperBound) menus") }
             }
             return set([.key("dial")], menus.map { .array($0.map(JSON.string)) })
         case .addApp(let row):

@@ -1,6 +1,6 @@
 // Platform — state restoration for every mode that can leave the Mac hard to use: an active (swallowing) event tap,
 // a cursor dissociated from the mouse, (D13) a hidden cursor, and (docs/19 §9) a screenshot child with its crosshair up. Adapted from m0/Sources/m0/Safety.swift, the reviewed pattern
-// (design notes), with the Gate and the listen-only key tap added.
+// (design notes), with the Gate and the listen-only tap added.
 //
 // Every path restores: normal finish, the hard safety timeout, SIGINT/SIGTERM/SIGHUP/SIGQUIT/SIGTSTP (Ctrl-Z exits
 // rather than suspends), atexit, uncaught Objective-C exceptions, and crash signals (best effort: SIGSEGV, SIGBUS,

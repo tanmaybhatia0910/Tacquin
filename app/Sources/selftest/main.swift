@@ -24,7 +24,6 @@ VerbTests.run(checker)  // docs/18 M5; after the M3 trace, like MenuNTests
 MenuStoreTests.run(checker)  // docs/18 M6; temp folders only
 MenuSetTests.run(checker)  // docs/19 P1; pure, no reducer steps; after the M3 trace
 StrokeTraceTests.run(checker)  // docs/19 C0; after the M3 trace; in-memory files only
-OrbitTests.run(checker)  // design notes two-finger recorder; after the M3 trace; pure, in-memory lines only
 StrokeTests.run(checker)  // docs/19 C1; pure, reads Fixtures/strokes if found
 StrokeWiringTests.run(checker)  // docs/19 C2; after the M3 trace (it first checks that no earlier step drew)
 ClipTests.run(checker)  // docs/19 C3-C4; no reducer steps; fake pasteboards only
@@ -34,16 +33,16 @@ DynamicTests.run(checker)  // docs/19 D1; its steps are not in the M3 trace; pur
 MenuClipTests.run(checker)  // docs/19 D2; last: its steps are not in the M3 trace (it draws Cs); pure, no pasteboard
 RecentTests.run(checker)  // docs/19 D3; after the M3 trace; temp folders and fake readers only, Spotlight never asked
 ReleaseRuleTests.run(checker)  // 11 §3.3 release rule, §3.4 stationary finger (2026-11-16); after the M3 trace; pure
-WheelTests.run(checker)  // docs/11 §15 wheel mode (2026-11-22); after the M3 trace and C2's zero-drawing check; pure
+WheelTests.run(checker)  // docs/11 §15 the menu dial; after the M3 trace and C2's zero-drawing check; pure
 SystemSwipeTests.run(checker)  // 2026-11-17 owner bug: a system swipe closes the ring; after the M3 trace; pure
 PointerHoldTests.run(checker)  // 2026-11-21 owner report: the hidden cursor moved under the ring; after the M3 trace; pure
-ScrollTests.run(checker)  // wheel slice 3a (2026-11-22): a scroll during a wheel pair is dropped, not closing; after the M3 trace; pure
+ScrollTests.run(checker)  // wheel slice 3a (2026-11-22): a scroll on a wheel ring is dropped, not closing; after the M3 trace; pure
 SnapTests.run(checker)  // docs/19 §9 window snapping; after the M3 trace; pure, no Accessibility or screen read
 OpenSetTests.run(checker)  // docs/19 §9 workspaces (openSet); after the M3 trace; fake clock and opens, refusal-only real path, nothing opens
 ScreenshotTests.run(checker)  // docs/19 §9 screenshotArea; after the M3 trace; fake environment and clock, nothing spawned or asked
 BackTests.run(checker)  // docs/19 §9 back leaves; after the M3 trace; pure memory, fake environment and clock, nothing activated
 SetupTests.run(checker)  // 2026-12-25 first run, trackpad conflicts, the Recent files switch, small fixes; fakes and temp folders only, no window shown
-HUDTests.run(checker)  // 2026-12-27 what the HUD draws: recent names, wheel turn, haptic tick, icons; after the M3 trace; no view, no window
+HUDTests.run(checker)  // 2026-12-27 what the HUD draws: recent names, haptic tick, icons; after the M3 trace; no view, no window
 EdgeTests.run(checker)  // 2026-12-27 edge sliders; pure
 SwipeTests.run(checker)  // 2026-12-27 window swipes; pure
 DropTests.run(checker)  // 2026-12-29 the drop ring; no reducer steps; its files in temp folders only, no drag or pasteboard

@@ -4,8 +4,8 @@
 // SAFETY (design notes, 13 §1 fail open). `run` installs an ACTIVE event tap that swallows clicks while the HUD
 // is open and freezes the pointer, and (without --dry) switches to or launches a pinned app, raises a window, hides,
 // quits or reveals the app under the cursor: only the owner runs it, in his own terminal. `observe` swallows nothing, freezes
-// nothing and shows no window. `record-strokes` (docs/19 C0) and `record-orbits` (design notes) install
-// no event tap at all, freeze and show nothing.
+// nothing and shows no window. `record-strokes` (docs/19 C0) installs no event tap at all, freezes
+// and shows nothing.
 // `check` and `restore` install nothing (`restore` re-associates the pointer and makes a best-effort cursor show, D13).
 // `probe clipboard` (docs/19 R3) installs nothing; it reads the clipboard once, so only the owner runs it.
 // `probe recent` (docs/19 D3) installs nothing; it runs one Spotlight query and records its verdict (the marker behind the
@@ -38,11 +38,6 @@ let usage = """
                                      only; no event tap, swallows, freezes, hides and shows nothing, touches no app.
                                      Enter or space (this terminal) arms one sample; the next one-finger touch is
                                      appended to Fixtures/strokes/L-<time>.jsonl. Escape, q or Ctrl-C stops.
-      record-orbits --label L --count N
-                                     listen-only two-finger recorder (the wheel), run from app/: the same rules as
-                                     record-strokes. L is orbit-cw, orbit-ccw, scroll, pinch, rest, thumb-finger or
-                                     other. Enter or space arms one take; the next touch (1 to 3 fingers, until they
-                                     lift) is appended to Fixtures/orbits/L-<time>.jsonl with its turn and drift.
       run [--dry] [--safety-seconds 60] [--ax-check] [--keep-cursor]
                                      OWNER ONLY. Three-finger tap opens the ring; while it is open every click is
                                      swallowed, the pointer is frozen and the system cursor hidden (the ring's dot
@@ -56,9 +51,9 @@ let usage = """
                                      --keep-cursor: never hide the system cursor.
                                      Auto-off after --safety-seconds (default 60, 10..3600; cannot be disabled).
                                      --ax-check: at each open, hit-test Accessibility at the cursor (S7 F6 hook).
-                                     Needs Accessibility and Input Monitoring for this terminal: without them a
-                                     window explains and opens System Settings; the ring comes on by itself once
-                                     both are granted (no restart). Menu-bar item: state, opens per hour, Pause /
+                                     Needs Accessibility for this terminal: without it a window explains and opens
+                                     System Settings; the ring comes on by itself once
+                                     it is granted (no restart). Menu-bar item: state, opens per hour, Pause /
                                      Resume, Quit.
           debug builds only (docs/15 §6 test 12):
             --debug-never-ack          (a) Main never acknowledges an open: the watchdog closes the gate by 250 ms
@@ -159,15 +154,6 @@ do {
             throw CLIError("--count is needed: 1 to 1000")
         }
         MainActor.assumeIsolated { StrokeRecorder.run(label: label, count: count) }
-    case "record-orbits":
-        let o = try Options.parse(rest, valued: ["label", "count"], flags: [])
-        guard let label = o.values["label"], OrbitTrace.labels.contains(label) else {
-            throw CLIError("--label is needed: one of \(OrbitTrace.labels.joined(separator: ", "))")
-        }
-        guard let c = o.values["count"], let count = Int(c), (1...1000).contains(count) else {
-            throw CLIError("--count is needed: 1 to 1000")
-        }
-        MainActor.assumeIsolated { OrbitRecorder.run(label: label, count: count) }
     case "run":
         let o = try Options.parse(rest, valued: ["safety-seconds"],
                                   flags: ["dry", "ax-check", "keep-cursor", "debug-never-ack", "debug-no-close-timers"])

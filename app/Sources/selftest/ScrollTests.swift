@@ -62,15 +62,15 @@ enum ScrollTests {
         t.section("scroll rule: a dropped gesture owns its later phases and momentum, never the next gesture or the next open")
         do {
             var o = ScrollOwnership()
-            // An orbit: may-begin, began, changed on a wheel ring; the ring stops being one (a descend into a spatial ring)
+            // A swipe: may-begin, began, changed on a wheel ring; the ring stops being one (a descend into a spatial ring)
             // before macOS's ended and momentum arrive; then a fresh two-finger scroll there.
-            let orbit = feed(&o, [(mayBegin, 0, true), (began, 0, true), (changed, 0, true), (changed, 0, false), (ended, 0, false),
+            let swipe = feed(&o, [(mayBegin, 0, true), (began, 0, true), (changed, 0, true), (changed, 0, false), (ended, 0, false),
                                   (0, 1, false), (0, 2, false), (0, 2, false), (0, 3, false)])
             let owned = o.owner
             let next = feed(&o, [(began, 0, false)])
-            t.check(orbit.allSatisfy { $0 } && owned == 1 && next == [false] && o.owner == 0,
-                    "an orbit's late changed, ended and momentum are dropped after the flag clears; the next gesture's began closes",
-                    "\(orbit) owner \(owned) next \(next)")
+            t.check(swipe.allSatisfy { $0 } && owned == 1 && next == [false] && o.owner == 0,
+                    "a swipe's late changed, ended and momentum are dropped after the flag clears; the next gesture's began closes",
+                    "\(swipe) owner \(owned) next \(next)")
         }
         do {
             var o = ScrollOwnership()
@@ -152,10 +152,23 @@ enum ScrollTests {
             // The 21:45 run log: opens 1 and 2 closed on a may-begin after the pair lifted, 4 and 5 on the pair's first
             // scroll (may-begin, then a began) before Main had published the pair. With the ring flag every one is dropped.
             var o = ScrollOwnership()
-            let orbit = feed(&o, [(mayBegin, 0, true), (began, 0, true), (changed, 0, true), (ended, 0, true), (0, 1, true),
+            let swipe = feed(&o, [(mayBegin, 0, true), (began, 0, true), (changed, 0, true), (ended, 0, true), (0, 1, true),
                                   (0, 2, true), (0, 3, true), (mayBegin, 0, true), (cancelled, 0, true), (began, 0, true)])
-            t.check(orbit.allSatisfy { $0 }, "a whole orbit, its momentum, a later may-begin and cancel, and a began with no may-begin: all dropped",
-                    "\(orbit)")
+            t.check(swipe.allSatisfy { $0 }, "a whole swipe, its momentum, a later may-begin and cancel, and a began with no may-begin: all dropped",
+                    "\(swipe)")
+        }
+        do {
+            // The lift that switches the ring comes first; macOS's ended and up to seconds of momentum come while the new ring is up.
+            let set = WheelTests.menus(["default": WheelTests.ownerNodes, "web": WheelTests.webNodes])
+            var x = WheelTests.opened(set), o = ScrollOwnership()
+            let gen = x.hud?.generation ?? 0
+            let during = feed(&o, [mayBegin, began, changed, changed].map { ($0, 0, x.s.wheelRing) }, gen: gen)
+            let r = WheelTests.swipe(&x, 180), up = x.s.wheelRing
+            let after = feed(&o, [(ended, 0, up), (0, 1, up)] + Array(repeating: (0, 2, up), count: 250) + [(0, 3, up)], gen: x.hud?.generation ?? 0)
+            x.send(.pad(.empty), at: r.end + 2)
+            t.check((during + after).allSatisfy { $0 } && gen == x.hud?.generation && !r.fx.contains(.closeGate) && x.hud?.menuKey == "web" && x.hud?.wheel == nil,
+                    "a swipe that switched the ring: its end and all its momentum are dropped, in the same open; the new ring neither closes nor switches",
+                    "\(after.filter { !$0 }.count) passed, \(r.fx)")
         }
         do {
             // Open 4 closed on a may-begin; open 5's first scroll was a began. The may-begin of the last open must not make it

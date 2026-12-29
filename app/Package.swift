@@ -55,8 +55,7 @@ let package = Package(
         ),
         // Composition root (13 §7 App/). Commands: run (owner only: swallows clicks, freezes the pointer, and unless
         // --dry switches to or launches a pinned app (slice 4), raises a window, hides, quits or reveals the app under
-        // the cursor (slice 5)), observe (passive), record-strokes (listen-only, docs/19 C0), record-orbits (listen-only,
-        // the wheel's recording step), check (read-only), restore,
+        // the cursor (slice 5)), observe (passive), record-strokes (listen-only, docs/19 C0), check (read-only), restore,
         // probe clipboard (owner only, docs/19 R3: reads the clipboard once, prints no contents).
         .executableTarget(
             name: "tacquin",
@@ -67,7 +66,7 @@ let package = Package(
         // Scripted sessions through the reducer; exits non-zero on any mismatch.
         .executableTarget(
             name: "selftest",
-            // Platform is linked only for its plain data structures (Gate, FrameRing, SPSCRing): no tap, no pointer.
+            // Platform is linked only for its plain data structures (Gate, FrameRing, SPSCRing) and the key check: no tap, no pointer.
             dependencies: ["ShellCore", "InputCore", "ObjectModel", "Platform", "ClipCore", "ClipCapture", "ConfigCore",
                            .product(name: "TapCore", package: "m0")]
         ),

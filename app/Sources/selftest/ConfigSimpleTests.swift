@@ -259,25 +259,25 @@ enum ConfigSimpleTests {
         t.check(ConfigTests.refusal(d.applying(.appMenu(9, "dev"))) != nil && ConfigTests.refusal(d.applying(.appMenu(0, "gone"))) != nil, "no such row, no such menu: refused")
     }
 
-    /// Menus no app gets: the two-finger wheel's.
+    /// Menus no app gets: the two-finger dial's.
     static func wheel(_ t: Checker) {
         let d = MenuDoc.starter(home: ConfigTests.home), (key, edits) = d.simpleAddMenu(named: "Müsic & Films"), made = after2(d, edits)
         t.check(key == "music-films" && made?.file?.menus[key] == d.file?.menus["default"] && made?.appRows.isEmpty == true && made?.simpleMenus(names).contains { $0.title == "Music films" } == true,
                 "a menu with a name and no app: a copy of the default one", key)
         t.check(["", "  ", "🎬"].allSatisfy { d.simpleAddMenu(named: $0).key == "menu" } && made?.simpleAddMenu(named: "music films").key == "music-films-2", "no usable name, a name taken: still a valid new one")
-        let six = " holds"
-        t.check(d.simpleWhere("dock").contains("two fingers") && !d.simpleWhere("dock").contains(six) && d.simpleWhere("default").contains("without a menu of its own") && d.simpleWhere("default") != d.simpleWhere("dock"),
+        let holds = " holds"
+        t.check(d.simpleWhere("dock").contains("two fingers") && !d.simpleWhere("dock").contains(holds) && d.simpleWhere("default").contains("without a menu of its own") && d.simpleWhere("default") != d.simpleWhere("dock"),
                 "it says how it is reached; the default one says where it opens", d.simpleWhere("dock"))
-        // The wheel has room for six: what it says of each menu is what `Wheel.menus` does, from any menu open and with the app's own beside.
+        // The dial has room for eight: what it says of each menu is what `Wheel.menus` does, from any menu open and with the app's own beside.
         var many = d
-        for n in 0..<6 {
+        for n in 0..<8 {
             guard let set = many.verdict.set else { t.check(false, "the menus load"); return }
             let keys = many.menuNames
-            let wrong = keys.filter { k in k != "default" && many.simpleWhere(k).contains(six) != !(keys.allSatisfy { Wheel.menus(set, current: $0, app: true).contains(k) }) }
-            t.check(wrong.isEmpty, "with \(keys.count) menus, one that may be missing on the wheel says so, and no other", "\(wrong)")
+            let wrong = keys.filter { k in k != "default" && many.simpleWhere(k).contains(holds) != !(keys.allSatisfy { Wheel.menus(set, current: $0, app: true).contains(k) }) }
+            t.check(wrong.isEmpty, "with \(keys.count) menus, one that may be missing on the dial says so, and no other", "\(wrong)")
             many = after2(many, [.addMenu("m\(n)")]) ?? many
         }
-        t.check(many.simpleWhere("windows").contains(six) && !many.simpleWhere("dock").contains(six), "the last by name may be missing, an early one never", many.simpleWhere("windows"))
+        t.check(many.simpleWhere("windows").contains(holds) && !many.simpleWhere("dock").contains(holds), "the last by name may be missing, an early one never", many.simpleWhere("windows"))
         t.check(ConfigTests.open(#"{ "schema": 2, "apps": [ { "bundleID": "a.b", "menu": "x" } ], "menus": { "x": { "nodes": [ { "id": "a", "kind": "empty" }, { "id": "b", "kind": "empty" } ] } } }"#)?.simpleWhere("x") == "", "a menu of an app needs no such words")
     }
 
@@ -312,9 +312,9 @@ enum ConfigSimpleTests {
                 "the app's own commands come last")
         func says(_ e: Edit) -> String { ConfigTests.refusal(d.applying(e)).map(Simple.plain) ?? "accepted" }
         t.check(says(.dial(["dock"])).contains("at least two menus") && says(.dial([])).contains("at least two menus"), "fewer than two is refused in plain words", says(.dial(["dock"])))
-        let seven = many(6), all = (0..<6).map { "m\($0)" } + ["default"]
-        t.check(seven.map { ConfigTests.refusal($0.applying(.dial(all))).map(Simple.plain)?.contains("up to six") == true } == true, "more than six too")
-        t.check(seven?.dial == ["default", app, "m0", "m1", "m2", "m3"] && seven?.simpleDial { $0.swapAt(0, 1) } == [.dial([app, "default", "m0", "m1", "m2", "m3"])], "of many menus the six Tacquin shows are the list the first edit writes")
+        let ten = many(8), all = (0..<8).map { "m\($0)" } + ["default"]
+        t.check(ten.map { ConfigTests.refusal($0.applying(.dial(all))).map(Simple.plain)?.contains("up to eight") == true } == true && ten.flatMap { after2($0, [.dial(Array(all.prefix(8)))]) }?.dial.count == 8, "more than eight too; eight are taken")
+        t.check(ten?.dial == ["default", app, "m0", "m1", "m2", "m3", "m4", "m5"] && ten?.simpleDial { $0.swapAt(0, 1) } == [.dial([app, "default", "m0", "m1", "m2", "m3", "m4", "m5"])], "of many menus the eight Tacquin shows are the list the first edit writes")
         t.check(d.simpleDialChoices(names).map(\.key) == ["default", "dock", "windows", app] && d.simpleDialChoices(names).map(\.title) == ["Everywhere else", "Dock", "Windows", Simple.openApp], "the choices are the menus by the names of the list, and the open app's own")
         let bare = ConfigTests.open(#"{ "schema": 2, "menus": { "my-work": { "nodes": [ { "id": "a", "kind": "empty" }, { "id": "b", "kind": "empty" } ] } } }"#)
         t.check(bare?.dial == ["default", app, "my-work"] && bare?.simpleDialChoices(names).map(\.key) == ["default", "my-work", app] && bare?.simpleItems(at: .dial, names)[0].menu == nil && bare?.simpleItems(at: .dial, names)[0].off == false,
@@ -339,8 +339,8 @@ enum ConfigSimpleTests {
         t.check(many(0)?.simpleAddMenu(named: "Films").edits == [.addMenu("films")], "with no list Tacquin puts it there itself")
 
         // Lists by hand that Tacquin rejects: shown as far as they can be, and an edit mends them.
-        let long = many(6, dial: #"["m0", "m1", "m2", "m3", "m4", "m5", "web"]"#), none = many(0, dial: "[]"), odd = many(0, dial: #"["web", "nope", "web"]"#)
-        t.check(long?.verdict.loads == false && long?.dial.count == 6 && long.flatMap { after2($0, $0.simpleDial { $0.swapAt(0, 1) }) }?.verdict.savable == true, "a list of seven")
+        let long = many(8, dial: #"["m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "web"]"#), none = many(0, dial: "[]"), odd = many(0, dial: #"["web", "nope", "web"]"#)
+        t.check(long?.verdict.loads == false && long?.dial.count == 8 && long.flatMap { after2($0, $0.simpleDial { $0.swapAt(0, 1) }) }?.verdict.savable == true, "a list of nine")
         t.check(none?.verdict.loads == false && none?.dial.count == 2 && none.flatMap { after2($0, $0.simpleDial { $0.reverse() }) }?.verdict.savable == true, "an empty one")
         let o = odd?.simpleItems(at: .dial, names) ?? []
         t.check(o.map(\.off) == [false, true, false] && o.last?.menu == "web" && o[safe: 1]?.note?.contains("missing") == true && odd?.verdict.rejected.count == 2, "a menu that is not there says so")
@@ -399,8 +399,8 @@ enum ConfigSimpleTests {
 
     /// Every sentence about where a menu opens is checked against `Wheel.menus` itself, with each menu open.
     static func dialWhere(_ t: Checker) {
-        let lists: [(String, MenuDoc?)] = [("no list", many(1)), ("no list, too many menus", many(8)), ("two of them", many(3, dial: #"["m0", "This app"]"#)), ("six", many(8, dial: #"["m0", "m1", "m2", "m3", "default", "m4"]"#)),
-                                           ("six with the default one last", many(8, dial: #"["m0", "m1", "m2", "m3", "m4", "default"]"#)), ("only one", many(2, dial: #"["m1"]"#))]
+        let lists: [(String, MenuDoc?)] = [("no list", many(1)), ("no list, too many menus", many(8)), ("no list, just enough room", many(4)), ("two of them", many(3, dial: #"["m0", "This app"]"#)), ("eight", many(10, dial: #"["m0", "m1", "m2", "m3", "default", "m4", "m5", "m6"]"#)),
+                                           ("eight with the default one last", many(10, dial: #"["m0", "m1", "m2", "m3", "m4", "m5", "m6", "default"]"#)), ("seven", many(10, dial: #"["m0", "m1", "m2", "m3", "m4", "m5", "m6"]"#)), ("only one", many(2, dial: #"["m1"]"#))]
         for (what, doc) in lists {
             guard let doc, let set = doc.verdict.set else { t.check(false, "\(what): opens"); continue }
             var wrong: [String] = []
@@ -409,14 +409,14 @@ enum ConfigSimpleTests {
                 let on: [Bool] = others.map { Wheel.menus(set, current: $0, app: true).contains(key) }
                 let fine: Bool
                 if key == "default" { fine = says.contains("bring up this menu") == Wheel.menus(set, current: app, app: true).contains(key) && says.contains("not on the two-finger dial") != says.contains("bring up this menu") }
-                else if !on.contains(true) { fine = says.contains("nothing opens it now") != says.contains("has no room") && says.contains("has no room") == (doc.dial.count == 6) && !says.contains("To reach it") }
+                else if !on.contains(true) { fine = says.contains("nothing opens it now") != says.contains("has no room") && says.contains("has no room") == (doc.dial.count == 8) && !says.contains("To reach it") }
                 else { fine = says.contains("To reach it") && says.contains("not always on it") == on.contains(false) }
                 if !fine { wrong.append("\(key): \(says)") }
             }
             t.check(wrong.isEmpty, "\(what): where each menu says it opens is what Tacquin does", "\(wrong)")
         }
-        let full = many(8, dial: #"["m0", "m1", "m2", "m3", "m4", "m5"]"#), new = full.flatMap { after2($0, $0.simpleAddMenu(named: "Films").edits) }
-        t.check(new?.file?.dial?.count == 6 && new?.simpleWhere("films").contains("no room") == true, "a menu made for a dial that is full is not on it, and says so", new?.simpleWhere("films") ?? "-")
+        let full = many(8, dial: #"["m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7"]"#), new = full.flatMap { after2($0, $0.simpleAddMenu(named: "Films").edits) }
+        t.check(new?.file?.dial?.count == 8 && new?.simpleWhere("films").contains("no room") == true, "a menu made for a dial that is full is not on it, and says so", new?.simpleWhere("films") ?? "-")
     }
 
     static func history(_ t: Checker) {

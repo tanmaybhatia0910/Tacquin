@@ -95,7 +95,7 @@ enum HUDTests {
     // MARK: The haptic tick (owner's request, 2026-12-27). Nothing is felt here: only the decision.
 
     static func haptic(_ t: Checker) {
-        t.section("haptic tick: once each time another live item lights, by one finger or the wheel; never on a dimmed or empty one")
+        t.section("haptic tick: once each time another live item lights, by one finger or on the dial; never on a dimmed or empty one")
         var last: LitItem? = nil, ticks = 0
         func see(_ x: Session) {
             let now = LitItem(model(x), level: x.hud?.level)
@@ -116,11 +116,11 @@ enum HUDTests {
         let set = WheelTests.menus(["default": WheelTests.ownerNodes, "web": WheelTests.webNodes, "dev": WheelTests.webNodes])
         var w = WheelTests.opened(set); last = nil; ticks = 0; t0 = 10.2
         var reached: [Int] = []
-        for d in WheelTests.sweep(300) {
-            w.send(.pad(WheelTests.both(d)), at: t0); see(w); t0 += 0.01
+        for (d, mm) in WheelTests.along([(120, 12), (0, 0), (240, 12), (0, 0), (0, 12), (120, 12)]) {
+            w.send(.pad(WheelTests.both(d, mm)), at: t0); see(w); t0 += 0.01
             if let i = model(w)?.dial?.index, i != reached.last { reached.append(i) }
         }
-        t.check(reached.count >= 5 && ticks == reached.count, "the dial: one tick as it opens and one for each menu it reaches", "\(ticks) \(reached)")
+        t.check(reached == [1, 0, 2, 0, 1] && ticks == reached.count, "the dial: one tick as it opens and one for each menu it reaches", "\(ticks) \(reached)")
         // Nothing live: a menu of empty places and a pin that is not there.
         guard case .success(let dead) = CompiledMenu.compile(MenuTree(menu: MenuRing([.empty("a"), .empty("b"), .empty("c")]))) else { t.check(false, "compiles"); return }
         x = MenuNTests.opened(dead); last = nil; ticks = 0; t0 = 10.2

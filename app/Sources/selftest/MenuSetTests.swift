@@ -358,10 +358,10 @@ enum MenuSetTests {
         func with(_ dial: [String], _ menus: [String: [MenuNode]] = ["default": two, "a": two, "b": two]) -> MenuFile { var f = file(menus); f.dial = dial; return f }
         t.check(set(with(["b", MenuSet.appKey, "default"]))?.dial == ["b", MenuSet.appKey, "default"] && set(with(["default", "a"], ["a": two]))?.dial == ["default", "a"],
                 "menus of the file, default (written or not) and \"This app\", in the order given")
-        let six = Dictionary(uniqueKeysWithValues: (1...7).map { ("m\($0)", two) })
-        t.check(set(with((1...6).map { "m\($0)" }, six)) != nil && set(with(["a"])) != nil, "one to six are accepted")
+        let nine = Dictionary(uniqueKeysWithValues: (1...9).map { ("m\($0)", two) })
+        t.check((1...8).allSatisfy { n in set(with((1...n).map { "m\($0)" }, nine)) != nil } && set(with(["a"])) != nil, "one to eight are accepted")
         let long = String(repeating: "x", count: 500)
-        for (name, f) in [("none", with([])), ("seven", with((1...7).map { "m\($0)" }, six)), ("a menu that is not there", with(["a", "nope"])), ("one twice", with(["a", "b", "a"])),
+        for (name, f) in [("none", with([])), ("nine", with((1...9).map { "m\($0)" }, nine)), ("a menu that is not there", with(["a", "nope"])), ("one twice", with(["a", "b", "a"])),
                           ("\"This app\" twice", with([MenuSet.appKey, MenuSet.appKey])), ("a name in other letters", with(["a", "this app"])), ("a very long name", with(["a", long]))] {
             let why = rejected(f)
             t.check(why?.count == 1 && why?.first.map { $0.hasPrefix("dial") && $0.count < 120 } == true, "file rejected: \(name)", "\(String(describing: why))")

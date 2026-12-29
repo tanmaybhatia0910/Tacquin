@@ -5,45 +5,27 @@ import ShellCore
 
 /// A grant the run needs on its host process: Tacquin.app (slice 9), or the terminal app for `tacquin run`.
 public enum Permission: String, CaseIterable, Sendable {
-    /// The active tap that swallows clicks, and every Accessibility read (12 §7).
+    /// Every event tap (clicks, moves, scroll) and every Accessibility read (12 §7). The only one: no tap asks for keys, so Input
+    /// Monitoring is not needed (owner, 2026-12-29).
     case accessibility
-    /// The listen-only key/scroll tap, so Escape, a key or a scroll can close the ring (S7 F1, 12 §7 row 2).
-    case inputMonitoring
 
-    public var name: String { self == .accessibility ? "Accessibility" : "Input Monitoring" }
+    public var name: String { "Accessibility" }
 
     /// The System Settings pane (12 §7 deep-link form).
-    public var settingsURL: String {
-        switch self {
-        case .accessibility: return "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-        case .inputMonitoring: return "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
-        }
-    }
+    public var settingsURL: String { "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility" }
 
-    /// The permission window's sentence. Accessibility is 12 §7 verbatim with the D14 name; Input Monitoring follows its form.
+    /// The permission window's sentence: 12 §7 verbatim with the D14 name.
     public var sentence: String {
-        switch self {
-        case .accessibility:
-            return "Tacquin needs Accessibility access to see which app is under your pointer and to catch the click "
-                + "that picks an action; until you allow it, nothing opens."
-        case .inputMonitoring:
-            return "Tacquin needs Input Monitoring so that Escape, any key or a scroll can close the ring; until you "
-                + "allow it, nothing opens."
-        }
+        "Tacquin needs Accessibility access to see which app is under your pointer and to catch the click "
+            + "that picks an action; until you allow it, nothing opens."
     }
 }
 
 /// What Platform read, never prompting.
 public struct Grants: Equatable, Sendable {
     public var accessibility: Bool
-    public var inputMonitoring: Bool
-    public init(accessibility: Bool, inputMonitoring: Bool) {
-        self.accessibility = accessibility; self.inputMonitoring = inputMonitoring
-    }
-    /// In `Permission.allCases` order.
-    public var missing: [Permission] {
-        Permission.allCases.filter { $0 == .accessibility ? !accessibility : !inputMonitoring }
-    }
+    public init(accessibility: Bool) { self.accessibility = accessibility }
+    public var missing: [Permission] { accessibility ? [] : [.accessibility] }
 }
 
 /// What the status item shows, highest priority first. Exactly one of them is `.armed`.

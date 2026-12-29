@@ -233,7 +233,7 @@ public enum Simple {
 
     /// Its name, the same everywhere on the page. Tacquin's own switch for it is still called “Two-finger wheel”.
     public static let dialName = "Two-finger dial"
-    public static let dialHow = "Tap with three fingers, then circle two fingers on the trackpad to open this dial. Lift on the menu you want. Works while “Two-finger wheel” is on in Tacquin's menu-bar icon."
+    public static let dialHow = "Tap with three fingers, then swipe two fingers towards the menu you want, and lift. Works while “Two-finger wheel” is on in Tacquin's menu-bar icon."
     public static let openApp = "The open app's commands"
     static let openAppNote = "File, Edit and the rest of the app you are in, while “Adapt to the open app” is on in Tacquin's menu-bar icon. The dial skips it in an app that has none."
     public static let offDialOnly = "Taken off the dial."
@@ -283,7 +283,7 @@ public enum Simple {
     /// What the validator's (or this module's) words hold, and the one plain sentence shown instead. Theirs only show in "What's wrong?".
     static let sentences: [(String, String)] = [
         ("the dial holds at least", "The two-finger dial needs at least two menus."),
-        ("the dial holds at most", "The two-finger dial is full: it holds up to six menus. Remove one first."),
+        ("the dial holds at most", "The two-finger dial is full: it holds up to eight menus. Remove one first."),
         ("a menu needs a name", "That name has no letter or number in it. Try another one."),
         ("irreversible on the root", "Quit only works inside a folder, so nobody hits it by mistake. Add “More items (a folder)” and put it in there."),
         ("irreversible overlaps", "This would put Quit behind the spot that opens its folder, where a slip could hit it. First move Quit to another place in that folder."),
@@ -492,16 +492,16 @@ extension MenuDoc {
         func onDial(while open: String) -> Bool { verdict.set.map { Wheel.menus($0, current: open, app: true).contains(key) } ?? true }
         if key == "default" {
             return "Every app without a menu of its own uses this one. While “Adapt to the open app” is on in Tacquin's menu-bar icon, such an app shows its own commands first, and "
-                + (onDial(while: MenuSet.appKey) ? "two circling fingers bring up this menu." : "this menu can't be reached there, because it is not on the two-finger dial.")
+                + (onDial(while: MenuSet.appKey) ? "two swiping fingers bring up this menu." : "this menu can't be reached there, because it is not on the two-finger dial.")
         }
         if appRows.contains(where: { $0.menu == key }) { return "" }
         let others = (["default", MenuSet.appKey] + menuNames).filter { $0 != key }, places = others.map(onDial)
         if places.contains(true) {
-            return "No app opens this menu by itself. To reach it, tap with three fingers, then circle two fingers on the trackpad."
-                + (places.contains(false) ? " The dial holds six menus and you have more, so this one is not always on it." : "")
+            return "No app opens this menu by itself. To reach it, tap with three fingers, then swipe two fingers towards it on the dial."
+                + (places.contains(false) ? " The dial holds eight menus and you have more, so this one is not always on it." : "")
         }
         return "No app opens this menu by itself, and " + (dial.count < WheelParams.menus.upperBound ? "it is not on the two-finger dial, so nothing opens it now. Add it to the dial, or give it an app."
-            : "the two-finger dial has no room for it: it holds six menus. Take one off the dial, then add this one.")
+            : "the two-finger dial has no room for it: it holds eight menus. Take one off the dial, then add this one.")
     }
 
     /// The menu, its place on the dial (with fewer than two left there, Tacquin picks again), and the rows that name it (the last first, so the

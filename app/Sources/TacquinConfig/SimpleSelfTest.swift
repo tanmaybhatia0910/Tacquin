@@ -600,7 +600,7 @@ extension SelfTest {
         dialogs(["Add"]) { choose(c, s.addMenu, entry) }
         let f = onDisk(c)?.file
         check(f?.menus["my-films"] == f?.menus["default"] && f?.apps.count == 6 && e(c).place == Place("my-films") && s.heading.stringValue == "My films" && apps(c).isEmpty
-              && s.whereNote.stringValue.contains("circle two fingers") && !s.addApp.isHiddenOrHasHiddenAncestor, entry, "a copy of the default menu under that name, shown, with how to reach it", s.whereNote.stringValue)
+              && s.whereNote.stringValue.contains("swipe two fingers") && !s.addApp.isHiddenOrHasHiddenAncestor, entry, "a copy of the default menu under that name, shown, with how to reach it", s.whereNote.stringValue)
         typed = "  "
         dialogs(["Add"]) { choose(c, s.addMenu, entry) }
         check(s.heading.stringValue == "Menu" && onDisk(c)?.verdict.problems.isEmpty == true, entry, "no name typed: still a menu Tacquin takes", s.heading.stringValue)
@@ -705,23 +705,23 @@ extension SelfTest {
         check(dial(c) == ["default", "web"] && onDisk(c)?.menuNames == ["default", "web"], "Delete this menu", "takes it off the dial in the same step")
         c.undoChange(nil)
         check(dial(c) == ["default", "dev", "web"] && onDisk(c)?.appRows.count == 6, "Undo", "and one undo brings back all of it")
-        for n in ["One", "Two", "Three", "Four"] {
+        for n in ["One", "Two", "Three", "Four", "Five", "Six"] {
             typed = n
             dialogs(["Add"]) { choose(c, s.addMenu, "A menu for the two-finger dial…") }
         }
         typed = ""
-        check(dial(c) == ["default", "dev", "web", "one", "two", "three"] && s.heading.stringValue == "Four" && s.whereNote.stringValue.contains("no room"), "A menu for the two-finger dial…",
+        check(dial(c) == ["default", "dev", "web", "one", "two", "three", "four", "five"] && s.heading.stringValue == "Six" && s.whereNote.stringValue.contains("no room"), "A menu for the two-finger dial…",
               "goes on the dial while there is room; the one too many says that it is not on it", s.whereNote.stringValue)
         press(s.dialRow)
         let full = disk(c)
         press(s.addButton)
-        check(disk(c) == full && refused(c) && said(c).contains("up to six menus"), "Add button", "a seventh: refused in plain words", said(c))
-        choose(c, { orb(c, 0); return s.dialPopup }(), "Four")
-        check(dial(c) == ["four", "dev", "web", "one", "two", "three"] && titles(c)[0] == "Four", "Which menu goes here", "one that is not on it takes the place")
+        check(disk(c) == full && refused(c) && said(c).contains("up to eight menus"), "Add button", "a ninth: refused in plain words", said(c))
+        choose(c, { orb(c, 0); return s.dialPopup }(), "Six")
+        check(dial(c) == ["six", "dev", "web", "one", "two", "three", "four", "five"] && titles(c)[0] == "Six", "Which menu goes here", "one that is not on it takes the place")
         press(rows(c)[0])
         check(s.whereNote.stringValue.contains("not on the two-finger dial"), "Where this menu opens", "and the page of the one that left says so", s.whereNote.stringValue)
-        dialogs(["Delete"]) { press(rows(c).first { $0.key == "four" }!); press(s.deleteButton) }
-        for k in ["one", "two", "three", "dev"] { press(rows(c).first { $0.key == k }!); dialogs(["Delete"]) { press(s.deleteButton) } }
+        dialogs(["Delete"]) { press(rows(c).first { $0.key == "six" }!); press(s.deleteButton) }
+        for k in ["one", "two", "three", "four", "five", "dev"] { press(rows(c).first { $0.key == k }!); dialogs(["Delete"]) { press(s.deleteButton) } }
         check(dial(c) == nil && onDisk(c)?.menuNames == ["default", "web"] && disk(c).map { !String(decoding: $0, as: UTF8.self).contains("dial") } == true, "Delete this menu", "with fewer than two left on it, the dial is Tacquin's to fill again")
         saved.append(["what": "two-finger dial, menus added and deleted", "path": c.path, "same": false])
 
@@ -872,12 +872,12 @@ extension SelfTest {
             simpleGeometry(c, size, "\(what), a menu taken off", quiet: true)
             for refusal in Simple.refusals { s.say(refusal, refused: true); simpleGeometry(c, size, "\(what), \"\(refusal.prefix(30))…\"", quiet: true) }
         }
-        // The most there is to say: a mistake in the file, more menus than the wheel holds, all in the smallest window.
+        // The most there is to say: a mistake in the file, more menus than the dial holds, all in the smallest window.
         let m = make("layout-most", Self.most)
         m.window.setContentSize(SimplePage.minSize)
         press(rows(m)[rows(m).count - 1])
         simpleGeometry(m, SimplePage.minSize, "the minimum size, a mistake and too many menus")
-        check(!m.simple.trouble.isHidden && m.simple.whereNote.stringValue.contains("six menus"), "simple page", "says both", m.simple.whereNote.stringValue)
+        check(!m.simple.trouble.isHidden && m.simple.whereNote.stringValue.contains("eight menus"), "simple page", "says both", m.simple.whereNote.stringValue)
 
         // Words: nothing on the page, in its lists or for VoiceOver speaks the file's language.
         let banned = "\\b(rings?|nodes?|schema|leaf|leaves|branch(es)?|bundles?|ids?|json|prefix|urls?|slots?|advanced|[0-9]+)\\b"
@@ -1051,7 +1051,7 @@ extension SelfTest {
             open()
         }
 
-        // The dial: as Tacquin fills it, then two, three and six menus, with the longest names there can be.
+        // The dial: as Tacquin fills it, then two, three and eight menus, with the longest names there can be.
         let d = make("render-dial", perApp, apps: apps), u = d.simple
         press(u.dialRow)
         shot(d, "16-dial")
@@ -1068,18 +1068,18 @@ extension SelfTest {
         orb(d, 0)
         press(u.removeButton)
         shot(d, "21-dial-two-refusal-minimum")
-        for n in ["Photographs and Films", "Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww", "Tax", "Everything I need for work", "One more"] {
+        for n in ["Photographs and Films", "Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww", "Tax", "Everything I need for work", "Music", "Reading", "One more"] {
             typed = n
             dialogs(["Add"]) { choose(d, u.addMenu, "A menu for the two-finger dial…") }
         }
         typed = ""
         shot(d, "22-no-room-on-the-dial-minimum")
         press(u.dialRow)
-        shot(d, "23-dial-six-minimum")
+        shot(d, "23-dial-eight-minimum")
         orb(d, 3)
-        shot(d, "24-dial-six-longest-minimum")
+        shot(d, "24-dial-eight-longest-minimum")
         d.window.setContentSize(SimplePage.size)
-        shot(d, "25-dial-six")
+        shot(d, "25-dial-eight")
 
         // The most there is to say, in the smallest window.
         let m = make("render-most", Self.most, apps: apps)

@@ -171,6 +171,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
         clipCountLine.isEnabled = false
         wheelItem.target = self
         wheelItem.action = #selector(toggleWheel)
+        wheelItem.toolTip = "With the ring open, swipe two fingers towards another ring, then lift."
         hapticItem.target = self
         hapticItem.action = #selector(toggleHaptic)
         edgeItem.target = self

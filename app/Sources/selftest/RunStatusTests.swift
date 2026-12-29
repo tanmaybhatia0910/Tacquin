@@ -15,16 +15,11 @@ enum RunStatusTests {
     }
 
     static func permissions(_ t: Checker) {
-        let none = Grants(accessibility: false, inputMonitoring: false)
-        t.check(none.missing == [.accessibility, .inputMonitoring]
-                    && Grants(accessibility: true, inputMonitoring: false).missing == [.inputMonitoring]
-                    && Grants(accessibility: false, inputMonitoring: true).missing == [.accessibility]
-                    && Grants(accessibility: true, inputMonitoring: true).missing.isEmpty,
-                "Grants: says which grant is missing, in a fixed order")
+        t.check(Permission.allCases == [.accessibility] && Grants(accessibility: false).missing == [.accessibility] && Grants(accessibility: true).missing.isEmpty,
+                "Grants: Accessibility is the only one (owner, 2026-12-29)")
         t.check(Permission.accessibility.settingsURL == "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-                    && Permission.inputMonitoring.settingsURL == "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
                     && Permission.allCases.allSatisfy { URL(string: $0.settingsURL)?.scheme == "x-apple.systempreferences" },
-                "deep links: the Accessibility and Input Monitoring panes, valid URLs (12 §7)")
+                "deep link: the Accessibility pane, a valid URL (12 §7)")
         t.check(Permission.accessibility.sentence.hasPrefix("Tacquin needs Accessibility access")
                     && Permission.allCases.allSatisfy { $0.sentence.hasSuffix("until you allow it, nothing opens.") },
                 "window sentence: 12 §7 wording, one sentence per grant")
@@ -52,16 +47,15 @@ enum RunStatusTests {
         }
         t.check(bad.isEmpty, "each condition alone disarms and names itself in the status line", "wrong: \(bad)")
         var all = ok
-        all.missing = [.inputMonitoring]; all.paused = true; all.asleep = true; all.secureInput = true
+        all.missing = [.accessibility]; all.paused = true; all.asleep = true; all.secureInput = true
         let p1 = all.status
         all.ending = true
-        t.check(p1 == .needsPermission([.inputMonitoring]) && all.status == .ending,
+        t.check(p1 == .needsPermission([.accessibility]) && all.status == .ending,
                 "priority: ending, then needs permission (12 §7: status 'needs permission'), then paused")
         var paused = ok
         paused.paused = true
-        t.check(paused.status.text == "Paused" && RunStatus.needsPermission([.accessibility, .inputMonitoring]).text
-                    == "Needs permission: Accessibility, Input Monitoring",
-                "status text: Paused; needs permission lists both grants")
+        t.check(paused.status.text == "Paused" && RunStatus.needsPermission([.accessibility]).text == "Needs permission: Accessibility",
+                "status text: Paused; needs permission names it")
     }
 
     static func lifecycle(_ t: Checker) {

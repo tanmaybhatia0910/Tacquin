@@ -128,7 +128,7 @@ final class DropRing {
 
     private var idleCaption: String { Shelf.count(files.count) }
 
-    /// Escape is read as "is it down now", like the listen tap's one fact, and only while the ring is up. It reaches the drag as ever.
+    /// Escape is read as "is it down now", no other key is, and only while the ring is up. It reaches the drag as ever.
     private func tick(button: Bool) {
         let why = session.tick(now: MachClock.now(), button: button, escape: CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(ListenRouter.escapeKeyCode)))
         if let why { gone(why) }

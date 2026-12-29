@@ -3,7 +3,7 @@
 // file applies them: on a timer (every 25 ms while the gate is open, 200 ms while closed, so row 1 fires by
 // 275 ms at worst) and inline on every mouse event (so a click never waits on the timer). Row 3 is in
 // EventTapThread.tapDisabled. A healthy Main always closes first (idleClose 4 s, cap 10 s); these fire only when
-// Main is stuck or never drew.
+// Main is stuck or never drew. The key check goes with rows 1 and 2, and is no failure: it is how a key closes the ring.
 import CoreGraphics
 import Foundation
 import InputCore
@@ -13,7 +13,9 @@ extension EventTapThread {
     static let openCadence: CFTimeInterval = 0.025
     static let closedCadence: CFTimeInterval = 0.200
 
-    func startWatchdogTimer(on rl: CFRunLoop) {
+    /// On the run loop's own thread (the selftest runs it without taps).
+    public func startWatchdogTimer(on rl: CFRunLoop) {
+        runLoop = rl
         let t = CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + EventTapThread.closedCadence,
                                                 3600, 0, 0) { [unowned self] t in
             let now = MachClock.now()
@@ -32,8 +34,9 @@ extension EventTapThread {
         CFRunLoopAddTimer(rl, t, .commonModes)
     }
 
-    /// Rows 1–2. Input thread only.
-    func watchdogCheck(now: Double) {
+    /// A key press, then rows 1–2. Input thread only.
+    public func watchdogCheck(now: Double) {
+        keyCheck()
         if safetyTripped.load(ordering: .acquiring) { return }
         let v = gate.view
         guard let reason = WatchdogRules.check(v, now: now).reason else { return }

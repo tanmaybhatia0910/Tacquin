@@ -5,8 +5,7 @@
 # `./go app` opens it.
 #
 # Signing: with the 'Tacquin Dev' identity from scripts/make-cert.sh (run once by the owner) when the login keychain has
-# it; otherwise ad-hoc, and then every rebuild is a new app to macOS and the Accessibility and Input Monitoring grants
-# are lost (R18).
+# it; otherwise ad-hoc, and then every rebuild is a new app to macOS and the Accessibility grant is lost (R18).
 set -euo pipefail
 
 # The one bundle identifier. Changing it makes Tacquin a different app to macOS: the grants and the login item are
@@ -102,8 +101,8 @@ if security find-identity -p codesigning 2>/dev/null | grep -q "\"$IDENTITY\""; 
 else
   echo "build-app: ======================================================================"
   echo "build-app: WARNING: no '$IDENTITY' code-signing identity in the keychain: signing AD-HOC."
-  echo "build-app: Every rebuild is then a new app to macOS: the Accessibility and Input Monitoring"
-  echo "build-app: grants will NOT survive it. Run scripts/make-cert.sh once, then build again."
+  echo "build-app: Every rebuild is then a new app to macOS: the Accessibility grant"
+  echo "build-app: will NOT survive it. Run scripts/make-cert.sh once, then build again."
   echo "build-app: ======================================================================"
 fi
 # The inner app first: the outer signature seals it (docs/18 §6: same identity).

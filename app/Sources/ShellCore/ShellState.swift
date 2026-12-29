@@ -364,9 +364,10 @@ public enum ShellEvent: Codable, Equatable, Sendable {
     case mouseDragged
     /// A touch update with no click: drives preview and the idleClose pause.
     case pad(PadSnapshot)
-    /// Escape key-down. Carries nothing else: no key code, character or timing is kept (13 §4 key privacy).
+    /// Escape key-down. Not sent since 2026-12-29: a key is not told from another, so Escape too comes as `otherKeyDown`, which does the
+    /// same. Kept for the recorded traces.
     case escapeKey
-    /// Any other key-down. Carries nothing.
+    /// Any key-down. Carries nothing (13 §4 key privacy).
     case otherKeyDown
     /// Two-finger scroll.
     case scroll
@@ -412,8 +413,7 @@ public enum ShellEvent: Codable, Equatable, Sendable {
     /// Gate alone (13 §4); this is the same table as data so both sides can be checked against it.
     /// A swallowed down also swallows its matching up after close (11 §2, C12): that bookkeeping is the Input
     /// thread's, per button, and is not modelled here.
-    /// S7 F1 (docs/16 §2, 2026-11-14): keys and scroll are read by a listen-only tap, so Escape passes through like
-    /// any other key (it still closes the HUD). SPEC NOTE: docs/11 §2 and 13 §4 still show Escape swallowed.
+    /// S7 F1 (docs/16 §2, 2026-11-14): Escape passes through like any other key (it still closes the HUD).
     /// docs/11 §15 ruling 7: a trackpad scroll on a wheel ring is dropped by the Input thread (InputCore.ScrollOwnership) and
     /// never reaches the reducer; every `.scroll` that does has already closed the gate, so it always closes. Not modelled here.
     public var routingWhileOpen: Routing {

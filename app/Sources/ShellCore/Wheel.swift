@@ -1,59 +1,42 @@
-// ShellCore — the menu dial (docs/11 §15; owner ruling 2026-12-27, which replaced the wheel that turned the ring's own nodes):
-// two eligible fingers circling together, as one finger would, open an inner circle of 2-6 menus, each a whole ring of its own;
-// going on round steps over them, and the release of both fingers opens the one reached. PURE: no Foundation, no clock. The
-// reducer keeps a `Wheel` outside the coded state (`OpenHUD.wheel`) and switches the menu (`ShellReducer.followWheel`).
+// ShellCore — the menu dial (docs/11 §15; owner ruling 2026-12-29): with the ring open, two eligible fingers swiping together open an
+// inner circle of 2-8 menus, each a whole ring of its own, and point at one: the menu that lies the way they went from where they
+// landed. The release of both fingers opens it. PURE: no Foundation, no clock. The reducer keeps a `Wheel` outside the coded
+// state (`OpenHUD.wheel`) and switches the menu (`ShellReducer.followWheel`).
 #if canImport(Darwin)
 import Darwin
 #else
 import Glibc
 #endif
 
-/// Every wheel threshold, in one place.
+/// Every threshold of the dial, in one place.
+// shortcut: all but `menus` are from simulated swipes (WheelTests: 1 mm of settling as the fingers land, 1 mm of rolling as they lift),
+// no recording of a real one; retune from the `wheel` log records
 public enum WheelParams {
-    /// A pair engages (docs/11 §15 ruling 2) once it has turned this much (degrees, either way) ...
-    // shortcut: tuned only from 1 recording (orbit-cw) and the logged gap/path numbers, retune from the `wheel` log records
-    public static let engageDegrees = 25.0
-    /// ... and its centroid has gone this far (mm) ...
-    // shortcut: tuned only from 1 recording and the logged gap/path numbers, retune from the `wheel` log's path_mm
-    public static let engageMM = 8.0
-    /// ... and has turned at least this much per mm of that path (a circle of radius r turns 57/r): a scroll that bends 45° over
-    /// 40 mm turns 1.1, the recorded orbit 3.6. A straight run before the circle counts too, so it delays engaging.
-    // shortcut: tuned only from 1 recording and simulated scrolls and circles, retune from the `wheel` log's deg and path_mm
-    public static let engageDegreesPerMM = 2.5
-    /// ... and the shorter of the two fingers' paths is at least this share of the longer (a parked thumb's is about 0). The
-    /// two paths add up to at least twice the centroid's, so with `engageMM` each finger has then moved over 5 mm.
-    // shortcut: tuned only from 1 recording (its fingers' share is 0.92), retune from the `wheel` log records
-    public static let engageShare = 0.5
-    /// The centroid's path is read in steps of at least this (mm): finger jitter has no heading. Shorter steps read a corner in
-    /// pieces that each pass for circling; longer ones make a 5 mm circle's own steps corners.
-    // shortcut: tuned only from 1 recording and simulated scrolls and circles, retune from the `wheel` log records
-    public static let stepMM = 2.5
-    /// A change of heading above this (degrees) from one step to the next is a corner or a reversal, not circling: no turn.
-    // shortcut: tuned only from simulated scrolls and circles; a circle under about 4 mm in radius is all corners
-    public static let cornerDegrees = 45.0
-    /// The pair's first step, which sets the heading the turn counts from, is longer (mm): fingers settle up to about 1 mm as
-    /// they land, and a shorter first step pointing that way can make a straight scroll a 25° turn.
-    // shortcut: tuned only from simulated landings of up to 1 mm, retune from the `wheel` log records
-    public static let firstStepMM = 3.0
+    /// How many menus the dial offers (owner, 2026-12-29: one of up to 8 directions).
+    public static let menus = 2...8
+    /// The pair picks a menu once its middle has gone this far (mm). Sooner, the settling alone can turn a swipe 15° off its
+    /// menu into the one beside it (of 8, each is 45° wide), which the hysteresis then keeps.
+    public static let swipeMM = 8.0
+    /// To open the dial each finger must have gone at least this share of it, the pair's own way: no pinch, no parked or dragged thumb.
+    public static let swipeShare = 0.6
+    /// Less than this from the start is the middle again: the open menu (less than `swipeMM` once the start has followed, `reachMM`).
+    /// Leaving it takes `swipeMM` once more.
+    public static let backMM = 4.0
+    /// The start follows a pair that has gone further than this, so a change of mind takes a short way after a long swipe too.
+    /// Shorter, a swipe that bends picks where it ends, not where it went.
+    public static let reachMM = 12.0
+    /// Another menu is reached only this far past the middle between two (point mode's 3°, 11 §3.4).
+    public static let hysteresisDegrees = 3.0
     /// A contact this far (mm) from the pad's corner is a broken reading: no pad is this large.
     public static let brokenMM = 300.0
-    /// Another menu is reached only once the turn passes a half-step boundary by this much (point mode's 3°, 11 §3.4).
-    // shortcut: tuned only from 1 recording and the logged gap/path numbers, retune from the `wheel` log records
-    public static let hysteresisDegrees = 3.0
-    /// One menu per this many degrees, counted from where the dial opened, however many there are (with 2 menus 360/N would be
-    /// 180°).
-    // shortcut: untuned guess (no recording or log of a dial turn), retune from use
-    public static let stepDegrees = 45.0
-    /// Owner ruling 2026-12-27: the dial offers 2-6 menus.
-    public static let menus = 2...6
 }
 
 public struct Wheel: Equatable, Sendable {
     public enum Phase: Equatable, Sendable {
         /// No pair followed.
         case idle
-        /// Both touches of `pair` are down; each reading turns the wheel.
-        case turning
+        /// Both touches of `pair` are down; each reading aims.
+        case moving
         /// An engaged pair's first finger lifted: the menu is frozen until the other one lifts.
         case lifting
     }
@@ -84,87 +67,74 @@ public struct Wheel: Equatable, Sendable {
     public private(set) var pair: [ContactKey] = []
     /// The dial is open.
     public private(set) var engaged = false
-    /// Steps turned since the dial opened, clockwise positive; 0 is the open's own menu.
-    public private(set) var step = 0
-    /// The turn at which it opened: steps count from there, so it always opens on the open's own menu.
-    var base = 0.0
+    /// The menu the pair points at; nil at the start, which is the open's own menu.
+    var picked: Int? = nil
     /// Set by the reading that ended the followed pair; nil otherwise.
     public private(set) var end: End? = nil
-    /// How far round the pair's centroid has gone since its first step, degrees clockwise (the ring's own convention),
-    /// unlimited (`turn`).
-    public private(set) var degrees = 0.0
-    /// The centroid's path so far, mm.
-    public private(set) var pathMM = 0.0
-    /// Log only (nothing decides on them): the gap at the first reading (mm) and the signed peak of `degrees`.
-    public private(set) var gapMM = 0.0
-    public private(set) var peakDegrees = 0.0
+    /// Log only (nothing decides on them): the way of the last pick (degrees clockwise from up), the furthest the pair has been from
+    /// where it landed, and the gap between its fingers there (mm).
+    public private(set) var degrees = 0.0, farMM = 0.0, gapMM = 0.0
     /// The pair's touch still down while `lifting`.
     var last: ContactKey? = nil
-    /// The two fingers (a, b) where the last step ended, each one's path since the first (mm), and that step's heading.
-    var from: [Point] = []
-    var fingerMM = [0.0, 0.0]
-    var heading: Double? = nil
+    /// Where the two fingers (a, b) landed, and the point between them that the swipe is measured from now (`WheelParams.reachMM`).
+    var landed: [Point] = []
+    var from = Point(x: 0, y: 0)
 
     public init(count: Int, current: Int = 0) {
         self.count = count
         self.current = current
     }
 
-    /// The menu an engaged pair's release opens, counted from the open's own and wrapping (an index of `Wheel.menus`); nil
-    /// until engaged.
-    public var index: Int? {
-        guard engaged, count > 0 else { return nil }
-        return ((current + step) % count + count) % count
-    }
+    /// The menu an engaged pair's release opens (an index of `Wheel.menus`); nil until engaged.
+    public var index: Int? { engaged ? picked ?? current : nil }
 
     func member(_ k: ContactKey) -> Bool { pair.contains { $0.same(k) } }
 
     /// Forgets the pair, noting why it ended if one was followed.
     mutating func reset(_ why: End? = nil) {
-        let followed = phase == .turning || phase == .lifting
+        let followed = phase != .idle
         self = Wheel(count: count, current: current)
         end = followed ? why : nil
     }
 
-    /// One pad reading; `openedAt` is the open's time (S7 F3: only a pair whose contacts both landed at or after it turns the
-    /// dial). Returns the menu an engaged pair's release names; nil otherwise. Only
-    /// a reading of the pair's two contacts and no other turns the wheel: when one lifts the centroid jumps, and nothing
-    /// reads it. A release is proven by lifts: the first finger's lift record with the other still down, then the other's
-    /// lift record with nothing down (or one record with nothing down when both lift in one reading). Any other reading ends
-    /// the pair with nothing opened: a new pair restarts, and a third contact, an overflowing frame (no contacts, no lift) or
-    /// a broken position cancels. `end` says why.
+    /// One pad reading; `openedAt` is the open's time (S7 F3: only a pair whose contacts both landed at or after it opens
+    /// the dial). Returns the menu an engaged pair's release names; nil otherwise. Only a reading of the pair's two contacts and
+    /// no other aims: when one lifts the point between them jumps, and nothing reads it. A release is proven by lifts: the first
+    /// finger's lift record with the other still down, then the other's lift record with nothing down (or one record with nothing
+    /// down when both lift in one reading). Any other reading ends the pair with nothing opened: a new pair restarts, and a third
+    /// contact, an overflowing frame (no contacts, no lift) or a broken position cancels. `end` says why.
     public mutating func feed(_ pad: PadSnapshot, openedAt: Double) -> Int? {
         func key(_ c: ActiveContact) -> ContactKey { ContactKey(id: c.id, downAt: c.downAt) }
         end = nil
         let keys = pad.active.map(key)
         let lift = pad.lifted.map { ContactKey(id: $0.id, downAt: $0.downAt) }
         if WheelParams.menus.contains(count), keys.count == 2, pad.active.allSatisfy({ $0.downAt >= openedAt - Timing.epsilon }) {
-            // Checked before anything is measured: a NaN is never "a step long enough", so it would pass unseen.
+            // Checked before anything is measured: a NaN is never "far enough", so it would pass unseen.
             guard pad.active.allSatisfy({ abs($0.xMM) < WheelParams.brokenMM && abs($0.yMM) < WheelParams.brokenMM }) else {
                 reset(.broken)
                 return nil
             }
-            if phase != .turning || !keys.allSatisfy(member) {
+            if phase != .moving || !keys.allSatisfy(member) {
                 reset(.restart)
                 pair = keys
-                phase = .turning
+                phase = .moving
                 gapMM = hypot(pad.active[0].xMM - pad.active[1].xMM, pad.active[0].yMM - pad.active[1].yMM)
             }
             let a = pad.active.first { pair[0].same(key($0)) } ?? pad.active[0]
             let b = pad.active.first { pair[1].same(key($0)) } ?? pad.active[1]
-            turn([Point(x: a.xMM, y: a.yMM), Point(x: b.xMM, y: b.yMM)])
+            aim([Point(x: a.xMM, y: a.yMM), Point(x: b.xMM, y: b.yMM)])
             return nil
         }
         switch phase {
         case .idle:
             return nil
-        case .turning where engaged && keys.count == 1 && member(keys[0]) && lift.map { member($0) && !$0.same(keys[0]) } == true:
+        case .moving where engaged && keys.count == 1 && member(keys[0]) && lift.map { member($0) && !$0.same(keys[0]) } == true:
             phase = .lifting
             last = keys[0]
             return nil
         case .lifting where keys.count == 1 && last.map { $0.same(keys[0]) } == true:
             return nil
-        case .turning where engaged && keys.isEmpty && lift.map(member) == true,
+        case .moving where engaged && keys.isEmpty && lift.map(member) == true,
              .lifting where keys.isEmpty && lift.map { k in last.map { $0.same(k) } == true } == true:
             let i = index
             reset(.released)
@@ -175,39 +145,36 @@ public struct Wheel: Equatable, Sendable {
         }
     }
 
-    /// Ruling 1 (owner, 2026-11-26): the turn is the change in the direction the pair's centroid travels, read a step at a time
-    /// and added up. A change above `cornerDegrees` adds nothing and the new direction is the reference: a hook or a corner is no
-    /// circling, and going back along the path (a reversal, about 180°) unwinds the turn.
-    mutating func turn(_ to: [Point]) {
-        guard from.count == 2 else { from = to; return }
-        let moved = (0...1).map { Point(x: to[$0].x - from[$0].x, y: to[$0].y - from[$0].y) }
-        let dx = (moved[0].x + moved[1].x) / 2, dy = (moved[0].y + moved[1].y) / 2, mm = hypot(dx, dy)
-        guard mm >= (heading == nil ? WheelParams.firstStepMM : WheelParams.stepMM) else { return }
-        from = to
-        pathMM += mm
-        for i in 0...1 { fingerMM[i] += hypot(moved[i].x, moved[i].y) }
-        let h = atan2(dy, dx) * 180 / .pi
-        if let l = heading {
-            let d = (l - h).remainder(dividingBy: 360)   // y up: a clockwise turn lowers the heading
-            if abs(d) <= WheelParams.cornerDegrees { degrees += d }
-        }
-        heading = h
-        if abs(degrees) > abs(peakDegrees) { peakDegrees = degrees }
-        if abs(degrees) >= WheelParams.engageDegrees, pathMM >= WheelParams.engageMM, abs(degrees) >= WheelParams.engageDegreesPerMM * pathMM,
-           fingerMM[0] >= WheelParams.engageShare * fingerMM[1], fingerMM[1] >= WheelParams.engageShare * fingerMM[0], !engaged {
+    /// Menu k lies k * 360 / n degrees clockwise from straight up, as the dial draws it. `to`: the two fingers now.
+    mutating func aim(_ to: [Point]) {
+        func middle(_ p: [Point]) -> Point { Point(x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2) }
+        let at = middle(to)
+        if landed.isEmpty { (landed, from) = (to, at) }
+        let home = middle(landed), far = hypot(at.x - home.x, at.y - home.y)
+        farMM = max(farMM, far)
+        // `from` may have followed the pair. Coming back then counts from a wider spot, or stopping a little short would be a swipe the other way.
+        if from != home, far < WheelParams.swipeMM { (from, picked) = (home, nil) }
+        let dx = at.x - from.x, dy = at.y - from.y, mm = hypot(dx, dy)
+        if mm < WheelParams.backMM { picked = nil }
+        guard mm >= WheelParams.swipeMM else { return }
+        if !engaged {
+            guard zip(to, landed).allSatisfy({ (($0.x - $1.x) * dx + ($0.y - $1.y) * dy) / mm >= WheelParams.swipeShare * mm }) else { return }
             engaged = true
-            base = degrees
         }
-        guard engaged else { return }
-        let s = WheelParams.stepDegrees, turned = degrees - base, target = Int((turned / s).rounded())
-        if target != step, abs(turned - Double(step) * s) >= s / 2 + WheelParams.hysteresisDegrees { step = target }
+        degrees = RingGeometry.normalise(atan2(dx, dy) * 180 / .pi)
+        let each = 360 / Double(count)
+        // The one reached keeps a little more than its share, as a lit sector does.
+        if picked.map({ abs((degrees - Double($0) * each).remainder(dividingBy: 360)) > each / 2 + WheelParams.hysteresisDegrees }) ?? true {
+            picked = Int((degrees / each).rounded()) % count
+        }
+        if mm > WheelParams.reachMM { from = Point(x: at.x - dx * WheelParams.reachMM / mm, y: at.y - dy * WheelParams.reachMM / mm) }
     }
 
     /// The menus the dial offers, clockwise from the top: `default`, then the rest by name, so each keeps its place whichever is
-    /// open. Of more than 6 the first 6, the open's own in the last place if it is not among them.
+    /// open. Of more than 8 the first 8, the open's own in the last place if it is not among them.
     /// `app`: the open app has an adaptive menu, which comes second.
     /// A file that names its own (`MenuSet.dial`): those, in that order, without any that is not there now. The open's own, if it is
-    /// not one of them, is added last, or takes the last place of 6: `Wheel` counts from it.
+    /// not one of them, is added last, or takes the last place of 8: a pair back at its start means it.
     public static func menus(_ set: MenuSet, current: String, app: Bool = false) -> [String] {
         let most = WheelParams.menus.upperBound
         if let dial = set.dial?.filter({ $0 == MenuSet.appKey ? app : set.menus[$0] != nil }) {
@@ -224,10 +191,10 @@ public struct Wheel: Equatable, Sendable {
 public struct WheelNote: Sendable {
     public var event = ""
     public var engaged = false
-    /// The menus offered, and the one the turn reached (nil until engaged).
+    /// The menus offered, and the one pointed at (nil until engaged).
     public var items = 0
     public var index: Int? = nil
-    public var degrees = 0.0, peakDegrees = 0.0, pathMM = 0.0, gapMM = 0.0
+    public var degrees = 0.0, farMM = 0.0, gapMM = 0.0
 
     public init() {}
 
@@ -237,8 +204,7 @@ public struct WheelNote: Sendable {
         items = w.count
         index = w.index
         degrees = w.degrees
-        peakDegrees = w.peakDegrees
-        pathMM = w.pathMM
+        farMM = w.farMM
         gapMM = w.gapMM
     }
 }
@@ -248,8 +214,8 @@ extension WheelNote: Equatable {
 }
 
 extension ShellState {
-    /// The ring now shown takes the dial: wheel mode on. Every ring, a snap ring and one with a single menu too: two circling
-    /// fingers must never close it by their scroll. Owner ruling A (2026-11-26): Main publishes it after every step for the
+    /// The ring now shown takes the dial: wheel mode on. Every ring, a snap ring and one with a single menu too: two
+    /// swiping fingers must never close it by their scroll. Owner ruling A (2026-11-26): Main publishes it after every step for the
     /// Input thread's scroll rule (InputCore.ScrollOwnership): while it holds, trackpad scrolls are dropped and the ring stays.
     public var wheelRing: Bool { wheelMode && hud != nil }
 }

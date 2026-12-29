@@ -245,12 +245,10 @@ public struct SetupFlow: Sendable {
                 if waiting { note.append(appPath.map { "Or click + under the list and choose \(Self.place($0))." } ?? "Not in the list? Click + and choose your terminal app.") }
                 if waiting {                     // macOS can go on reading an old answer until the app starts anew
                     note.append("Already on? Switch it off and on, or quit \(who) and open it again.")
-                } else if p == .inputMonitoring {
-                    note.append("Only used so that Escape, any key or a scroll closes the ring.\nIt never records what you type.")
                 }
             }
             return SetupScreen(step: step, title: s.first ? p.setupTitle : "Tacquin needs \(p.name) again",
-                               text: s.first ? p.setupText(who) : "macOS no longer allows it, so the ring can\u{2019}t open. Switch \(who) back on under \(p.name)." + (p == .inputMonitoring ? " " + p.quits(who) : ""),
+                               text: s.first ? p.setupText(who) : "macOS no longer allows it, so the ring can\u{2019}t open. Switch \(who) back on under \(p.name).",
                                picture: waiting ? appPath.map { .drag(path: $0) } ?? row : row,
                                main: .init(title: "Open Settings", help: p.sentence, does: .openSettings), second: Self.quit,
                                note: note.isEmpty ? nil : note.joined(separator: "\n"))
@@ -274,19 +272,10 @@ public struct SetupFlow: Sendable {
 }
 
 extension Permission {
-    var setupTitle: String { self == .accessibility ? "Let Tacquin see which app you point at" : "Let a key press close the ring" }
+    var setupTitle: String { "Let Tacquin see which app you point at" }
 
     func setupText(_ who: String) -> String {
-        switch self {
-        case .accessibility: return "Switch on \(who) under Accessibility, so the ring knows which app is under your pointer and your click picks an item."
-        case .inputMonitoring: return "Switch on \(who) under Input Monitoring.\n" + quits(who)
-        }
-    }
-
-    /// System Settings asks "Quit & Reopen" for this one, quits the app and opens it again some 3 s later (the owner's install, 2026-12-29).
-    func quits(_ who: String) -> String {
-        who == "Tacquin" ? "The app will then quit. Click Quit & Reopen,\nand it comes back by itself."
-            : "It will then quit. Click Quit & Reopen,\nand start tacquin run again."
+        "Switch on \(who) under Accessibility, so the ring knows which app is under your pointer and your click picks an item."
     }
 }
 

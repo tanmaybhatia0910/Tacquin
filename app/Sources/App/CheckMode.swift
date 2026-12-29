@@ -30,13 +30,12 @@ enum CheckMode {
                              d.builtIn.map { $0 ? "yes" : "no" } ?? "unknown"))
             }
         }
-        let grants = Permissions.read()          // slice 8: the one place both grants are read (never prompts)
+        let grants = Permissions.read()          // slice 8: the one place the grant is read (never prompts)
         print("Accessibility (AXIsProcessTrusted, this terminal): \(grants.accessibility ? "granted" : "NOT granted")")
         // Slice 5 (12 §1, S7 F6 change 3): window ids for N ▸ come from this private symbol, by dlsym only.
         print("_AXUIElementGetWindow (dlsym, not linked): \(AXSymbols.hasGetWindow ? "found" : "NOT found: N ▸ falls back to title + frame")")
         // D13: `run` hides the cursor through this private call (resolved here, never called by check).
         print("CGSSetConnectionProperty (dlsym, not linked): \(CursorVisibility.symbolsPresent() ? "found: run can hide the cursor" : "NOT found: run keeps the cursor visible")")
-        print("Input Monitoring (CGPreflightListenEventAccess): \(grants.inputMonitoring ? "granted" : "not granted")")
         print("Secure Event Input now: \(IsSecureEventInputEnabled() ? "ON (run would stay disarmed)" : "off")")
         CFPreferencesAppSynchronize("com.apple.AppleMultitouchTrackpad" as CFString)
         let ttc = (CFPreferencesCopyAppValue("Clicking" as CFString, "com.apple.AppleMultitouchTrackpad" as CFString)
@@ -157,18 +156,11 @@ enum CheckMode {
         r.missing = []                                   // given, but no poll has seen it yet
         r.press("Open Settings")
         check(r.acts.dropFirst(2) == [.open(Permission.accessibility.settingsURL)], "given meanwhile: macOS is not asked, only the pane opens")
-        r.missing = [.inputMonitoring]
         r.poll(); look()
-        r.poll(); look()
-        r.acts = []
-        r.press("Open Settings")
-        check(r.acts == [.ask(.inputMonitoring), .open(Permission.inputMonitoring.settingsURL)], "step 2 asks for Input Monitoring only")
-        look()
-        r.missing = []
-        r.poll(); look()
+        check(r.setup.shown?.step == .permission(.accessibility) && r.setup.shown?.ticked == true, "given: a tick on that step first")
         r.acts = []
         r.poll(); look()
-        check(w.title == "Welcome to Tacquin" && r.setup.shown?.step == .conflict(.lookUp), "both given: on to the trackpad setting by itself, in the same window")
+        check(w.title == "Welcome to Tacquin" && r.setup.shown?.step == .conflict(.lookUp), "then on to the trackpad setting by itself, in the same window")
         r.press("Skip")
         look()
         r.press("Skip")
@@ -229,23 +221,19 @@ enum CheckMode {
             shot("0-move", "/Volumes/Tacquin/Tacquin.app") { _ in }
             shot("1-accessibility") { _ in }
             shot("1-accessibility-drag") { $0.press("Open Settings") }
-            shot("1-accessibility-done") { $0.missing = [.inputMonitoring]; $0.poll() }
-            func second(_ x: Rig) { x.missing = [.inputMonitoring]; x.poll(); x.poll() }
-            shot("2-input-monitoring", prepare: second)
-            shot("2-input-monitoring-drag") { second($0); $0.press("Open Settings") }
-            shot("2-input-monitoring-done") { second($0); $0.missing = []; $0.poll() }
-            func third(_ x: Rig) { x.conflicts = GestureConflict.allCases; second(x); x.missing = []; x.poll(); x.poll() }
-            shot("3-look-up", prepare: third)
-            shot("3-three-finger-drag") { third($0); $0.press("Skip") }
-            func fourth(_ x: Rig) { second(x); x.missing = []; x.poll(); x.poll() }
-            shot("4-try-it", prepare: fourth)
-            shot("4-that-is-it") { fourth($0); $0.setup.ringOpened(over: .zero); $0.poll() }
-            func later(_ x: Rig) { x.missing = []; x.poll(); x.poll(); x.press("Done"); x.first = false; x.missing = [.accessibility]; x.poll() }
-            shot("5-taken-away", prepare: later)
-            shot("5-given-back") { later($0); $0.missing = []; $0.poll() }
-            shot("6-refused") { $0.refused = .accessibility; $0.poll() }
-            shot("7-terminal", nil) { _ in }
-            shot("7-terminal-opened", nil) { $0.press("Open Settings") }
+            shot("1-accessibility-done") { $0.missing = []; $0.poll() }
+            func given(_ x: Rig) { x.missing = []; x.poll(); x.poll() }
+            func second(_ x: Rig) { x.conflicts = GestureConflict.allCases; given(x) }
+            shot("2-look-up", prepare: second)
+            shot("2-three-finger-drag") { second($0); $0.press("Skip") }
+            shot("3-try-it", prepare: given)
+            shot("3-that-is-it") { given($0); $0.setup.ringOpened(over: .zero); $0.poll() }
+            func later(_ x: Rig) { given(x); x.press("Done"); x.first = false; x.missing = [.accessibility]; x.poll() }
+            shot("4-taken-away", prepare: later)
+            shot("4-given-back") { later($0); $0.missing = []; $0.poll() }
+            shot("5-refused") { $0.refused = .accessibility; $0.poll() }
+            shot("6-terminal", nil) { _ in }
+            shot("6-terminal-opened", nil) { $0.press("Open Settings") }
         }
         exit(failed ? 1 : 0)
     }

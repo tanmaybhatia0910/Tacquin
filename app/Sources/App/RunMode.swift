@@ -8,13 +8,13 @@
 // W ▸ N reveals it in Finder. `--dry` (and every debug flag) runs everything except the verb: resolution still runs
 // (it only reads), the pick is logged, no app or window is touched (EffectPolicy, checked again in ActionExecutor).
 //
-// Fail open (13 §1): the safety timeout (default 60 s, at most 1 h, never off), Escape while open (listen tap),
+// Fail open (13 §1): the safety timeout (default 60 s, at most 1 h, never off), any key while open (keyCheck),
 // Escape / q / Ctrl-C in this terminal, Ctrl-Z, every signal, the Input watchdog (250 ms un-acked, 12 s since the
 // last ack), tap-disabled handling, Secure Event Input, Accessibility revocation, sleep and lock.
 // D13: while the pointer is frozen the system cursor is hidden too (unless --keep-cursor; --dry still hides it). It is
 // hidden inside PointerFreeze.freeze and shown by every release and restore path (Platform.CursorVisibility).
 // Slice 8: a missing grant no longer exits: the PermissionWindow guides through it (12 §7: macOS is asked only on its button), the 1 s poll
-// re-checks, and the taps are created the first time both grants read true (12 §7, no relaunch). The status item
+// re-checks, and the taps are created the first time the grant reads true (12 §7, no relaunch). The status item
 // shows the state, the open tally, Pause/Resume and Quit. Sleep and lock are tracked apart (a wake on the lock
 // screen stays off), every wake and unlock restarts the touch devices, re-checks the tap and is logged.
 // Slice 9: as Tacquin.app (`installed`, no command) the same run with no flags and no terminal; the stuck-state timeout
@@ -66,7 +66,7 @@ final class RunMode {
     var finished = false
     /// Slice 8: grants, Pause, sleep and lock, Secure Event Input and the tap, as one value (InputCore.RunConditions).
     var conditions = RunConditions()
-    /// The taps exist (created the first time both grants read true, 12 §7).
+    /// The taps exist (created the first time the grant reads true, 12 §7).
     var inputStarted = false
     /// The grant macOS refused when the taps were last tried, although the read said granted.
     var tapRefused: Permission?
@@ -160,7 +160,7 @@ final class RunMode {
     static func start(safetySeconds: Double?, flags: DebugFlags, dry: Bool, axCheck: Bool, keepCursor: Bool) -> Never {
         Safety.installCrashHandlers()
         // Slice 8: no grant, no HUD (11 §10) is now the PermissionWindow, not an exit: launch installs no tap until
-        // both grants read true.
+        // the grant reads true.
         let (loaded, _) = MTLoader.load()
         guard case .success(let syms) = loaded else {
             print("tacquin: could not load MultitouchSupport; nothing installed. Run `tacquin check`.")
@@ -206,8 +206,8 @@ final class RunMode {
                          onPad: { MainActor.assumeIsolated { RunMode.current?.padChanged() } },
                          onTool: { MainActor.assumeIsolated { RunMode.current?.toolUsed() } })
 
-        // The Input side: its taps (clicks, keys and scroll, moves) created once (13 §4), by the front door the first time
-        // both grants read true (startInputIfGranted, 12 §7). Listen tap first; refused = nothing installed.
+        // The Input side: its taps (clicks, scroll, moves; no keys) created once (13 §4), by the front door the first time
+        // the grant reads true (startInputIfGranted, 12 §7). One refused = nothing installed.
         input = EventTapThread(gate: gate, ring: engine.ring, engine: engine, posts: .init(
             mouseDown: { button, arrival, pad in
                 DispatchQueue.main.async { MainActor.assumeIsolated { RunMode.current?.mouseDown(button, arrival, pad) } }
@@ -228,8 +228,7 @@ final class RunMode {
         }
         let primary = devs.first { $0.index == engine.primaryDevice.load(ordering: .acquiring) } ?? devs[0]
         let config = ShellConfig(padWidthMM: primary.widthMM, padHeightMM: primary.heightMM)
-        // 12 §7. The reducer's `accessibility` stands for every grant the run needs (Accessibility and Input
-        // Monitoring): without them a tap never opens the HUD.
+        // 12 §7: without it a tap never opens the HUD.
         let grants = Permissions.read()
         conditions.missing = grants.missing
         // The corners and E ▸ need no object (12 §4) and are live from the pins; N, S and W go live when the resolver
@@ -424,23 +423,19 @@ final class RunMode {
         if let r = recent, recentCodes.values.contains("denied") { checkRecentAccess(r) }
     }
 
-    /// 12 §7 "Grant arrives": the taps are created the first time both grants read true, never before (so making
+    /// 12 §7 "Grant arrives": the taps are created the first time the grant reads true, never before (so making
     /// them never raises macOS's own prompt; only the setup window's button does). Retried on every poll while macOS refuses them.
     func startInputIfGranted(_ read: Grants) {
         guard !inputStarted, read.missing.isEmpty else { return }
-        let r = input.start()
-        let refused: Permission? = r == .ok ? nil : (r == .listenRefused ? .inputMonitoring : .accessibility)
-        if r == .ok {
-            inputStarted = true
+        inputStarted = input.start()
+        if inputStarted {
             log.log(["type": "taps_installed", "move_tap": input.hasMoveTap])
             print("  event taps installed")
-        } else if refused != tapRefused {
-            log.log(["type": "tap_refused", "permission": refused?.rawValue ?? NSNull()])
-            print(r == .listenRefused
-                  ? "  macOS refused the listen-only key/scroll tap (Input Monitoring): nothing installed, retrying every second"
-                  : "  macOS refused the active event tap (Accessibility): nothing installed, retrying every second")
+        } else if tapRefused == nil {
+            log.log(["type": "tap_refused", "permission": Permission.accessibility.rawValue])
+            print("  macOS refused an event tap (Accessibility): nothing installed, retrying every second")
         }
-        tapRefused = refused
+        tapRefused = inputStarted ? nil : .accessibility
     }
 
     /// 12 §7 "Revoked while running" and "Grant arrives". Revoked: close the gate and the HUD at once, release the
@@ -819,6 +814,9 @@ final class RunMode {
                      "eligible": eligible.map { $0 as Any } ?? NSNull()])
         }
         guard let h = state.hud, let st = engine.ring.read() else { return }
+        // 12 §8: a key pressed before this lift wins. With the gate closed, that close is on its way here and nothing may pick.
+        input.keyCheck()
+        guard gate.isOpen(generation: h.generation) else { return }
         // 11 §2 SPEC NOTE (SystemChange.systemSwipe): Mission Control and App Exposé tell Tacquin nothing, so three fingers
         // sliding close the ring through the system-change path (gate, pointer, cursor, HUD) before macOS takes the screen.
         // Any device: closing is the safe side. shortcut: read on Main's coalesced frames only, so a swipe that lifts before
@@ -904,7 +902,7 @@ final class RunMode {
         }
     }
 
-    /// Key-down or scroll seen by the listen-only tap. The gate is already closed and the event already passed.
+    /// A key press or a scroll while the ring was open. The gate is already closed and the key or scroll already went to the app.
     func listened(_ e: ShellEvent) {
         guard !finished else { return }
         // Key privacy (13 §4): no time is logged for a key; only that the HUD closed and why (at close).
@@ -961,8 +959,7 @@ final class RunMode {
         let n = state.wheelNote
         if !n.event.isEmpty {
             log.log(["type": "wheel", "event": n.event, "engaged": n.engaged, "items": n.items,
-                     "index": n.index.map { $0 as Any } ?? NSNull(), "deg": n.degrees, "peak_deg": n.peakDegrees,
-                     "path_mm": n.pathMM, "gap_mm": n.gapMM])
+                     "index": n.index.map { $0 as Any } ?? NSNull(), "deg": n.degrees, "far_mm": n.farMM, "gap_mm": n.gapMM])
         }
         let via: Pick.Via
         if case .pad = e { via = .release } else { via = .click }
@@ -1400,6 +1397,10 @@ final class RunMode {
             }
             print(String(format: "  object: %@  (%.0f ms)", what, ms))
         }
+        if commit != nil {                             // 12 §8: a key pressed while the pick waited wins; the gate is open while one waits
+            input.keyCheck()
+            guard gate.isOpen(generation: g) else { return }
+        }
         let e: ShellEvent = commit.map { .reResolved(generation: g, commit: $0, o) } ?? .objectResolved(generation: g, o)
         reduce(e, now: MachClock.now())
     }
@@ -1457,7 +1458,7 @@ final class RunMode {
             cursorNotice()
         case .ackOpen(let g):
             if gate.acknowledge(generation: g, at: MachClock.now()) {
-                input.setListening(true)       // S7 F1: keys and scroll are read only while the HUD is open
+                input.setListening(true)       // S7 F1: key presses are counted and scroll is read only while the HUD is open
             }
         case .resolve(let g):
             resolveObject(generation: g, commit: nil)

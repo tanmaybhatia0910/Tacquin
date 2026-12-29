@@ -1,6 +1,6 @@
 // TacquinConfig — Tacquin Config (docs/18 §6, D16; DESIGN-NOTES.md): the menu editor, a window with one page. AppKit only: every decision
 // is ConfigCore's (Simple, Editor, MenuDoc, MenuDisk); this file holds the window, the file and its dialogs, Simple.swift the page.
-// BOUNDARY: no Accessibility or Input Monitoring use, no event tap, no IPC with Tacquin (only menu.json, which Tacquin watches),
+// BOUNDARY: no Accessibility use, no event tap, no IPC with Tacquin (only menu.json, which Tacquin watches),
 // no network, and no menu action ever runs (scripts/check-imports.sh enforces the imports and the names). It writes only menu.json,
 // menu.json.bak and a temp file in menu.json's folder; besides those it reads the names, ids and icons of the installed apps
 // (SimpleViews.swift) and the system's Reduce Motion setting (Motion.swift).

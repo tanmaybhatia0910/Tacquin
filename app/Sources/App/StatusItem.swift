@@ -222,12 +222,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
         onAdaptive(adaptiveOn)
         adaptiveItem.state = adaptiveOn ? .on : .off
         // Visible from creation: an item with no image and no title has zero width and never shows.
-        if let img = NSImage(systemSymbolName: "hand.tap", accessibilityDescription: "Tacquin") {
-            img.isTemplate = true
-            item.button?.image = img
-        } else {
-            item.button?.title = "3F"
-        }
+        item.button?.image = MenuBarMark.image("Tacquin")
     }
 
     /// Main, from RunMode.updateArming. Cheap; changes nothing when nothing changed.
@@ -241,18 +236,18 @@ final class StatusItem: NSObject, NSMenuDelegate {
         guard let b = item.button else { return }
         let symbol: String
         switch status {
-        case .armed: symbol = "hand.tap"
+        case .armed: symbol = ""                         // the mark itself
         case .paused: symbol = "pause.circle"
         case .needsPermission: symbol = "exclamationmark.triangle"
         case .ending, .suspended, .secureInput, .tapOff, .capturing: symbol = "hand.raised.slash"
         }
-        if let img = NSImage(systemSymbolName: symbol, accessibilityDescription: status.text) {
+        if let img = symbol.isEmpty ? MenuBarMark.image(status.text) : NSImage(systemSymbolName: symbol, accessibilityDescription: status.text) {
             img.isTemplate = true
             b.image = img
             b.title = ""
         } else {
             b.image = nil
-            b.title = status == .armed ? "3F" : (status == .paused ? "3F paused" : "3F off")
+            b.title = status == .paused ? "3F paused" : "3F off"
         }
         b.toolTip = "Tacquin: \(status.text)"
     }

@@ -43,7 +43,7 @@ let win = NSSize(width: 640, height: 440)
 for (name, scale) in [("background.png", CGFloat(1)), ("background@2x.png", 2)] {
     save(name, win, scale) {
         // A middle tone: Finder writes the names under the icons in black or in white, as the Mac's appearance has it.
-        NSGradient(colors: [NSColor(srgbRed: 0.70, green: 0.70, blue: 0.86, alpha: 1), NSColor(srgbRed: 0.58, green: 0.56, blue: 0.78, alpha: 1)])!.draw(in: NSRect(origin: .zero, size: win), angle: 90)
+        NSGradient(colors: [NSColor(srgbRed: 0.76, green: 0.765, blue: 0.79, alpha: 1), NSColor(srgbRed: 0.62, green: 0.625, blue: 0.66, alpha: 1)])!.draw(in: NSRect(origin: .zero, size: win), angle: 90)
         text("Drag Tacquin onto Applications", NSRect(x: 0, y: 36, width: 640, height: 32), 23, .semibold, ink, .center)
         let y: CGFloat = 190, a = NSBezierPath()
         a.move(to: NSPoint(x: 262, y: y)); a.line(to: NSPoint(x: 374, y: y)); a.move(to: NSPoint(x: 354, y: y - 18)); a.line(to: NSPoint(x: 376, y: y)); a.line(to: NSPoint(x: 354, y: y + 18))

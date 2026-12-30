@@ -12,7 +12,7 @@ Paste that line into Terminal, or [install by drag and drop](#install). You need
 
 ![1: tap three fingers, and the ring opens at the cursor. 2: rest a finger on a side of the trackpad; it is the ring, so right is right. 3: lift, or click. It happens, and the ring is gone.](site/pictures/how-it-works.png)
 
-Changed your mind? Press Escape.
+Changed your mind? Press Escape. Or just three finger tap again.
 
 ## Every gesture
 

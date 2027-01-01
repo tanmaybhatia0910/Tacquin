@@ -24,7 +24,7 @@ Switch them on in Tacquin's menu-bar icon.
 
 ![In Safari the ring shows Safari's own menus. One step in are the commands, with their shortcuts. Two fingers bring your other rings.](site/pictures/fits-the-app.png)
 
-Nothing to set up. It reads the open app's own menus.
+Off until you switch it on: choose **Adapt to the open app** in the menu-bar icon. It reads the open app's own menus.
 
 ## Collect files, drop them once
 

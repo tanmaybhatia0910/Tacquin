@@ -13,7 +13,7 @@ set -euo pipefail
 BUNDLE_ID="dev.tacquin.Tacquin"
 IDENTITY="Tacquin Dev"
 MIN_MACOS="26.0"            # app/Package.swift platforms (TapCore needs macOS 26)
-VERSION="1.0.0"
+VERSION="1.0.1"
 # docs/18 §6: Tacquin Config's own id (it needs no grant). Tacquin looks for it by this id (InputCore/EditorApp):
 # change both together.
 CONFIG_ID="dev.tacquin.TacquinConfig"

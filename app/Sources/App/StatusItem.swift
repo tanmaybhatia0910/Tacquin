@@ -104,9 +104,14 @@ final class StatusItem: NSObject, NSMenuDelegate {
     private let shelfClearItem = NSMenuItem(title: "Clear shelf (no file is deleted)", action: nil, keyEquivalent: "")
     private let onShelf: () -> Void, onClearShelf: () -> Void
 
-    /// The adaptive menu (ShellCore/AppMenu.swift), on until switched off here.
+    /// The adaptive menu (ShellCore/AppMenu.swift), off until switched on here (owner, 2027-01-01).
     static let adaptiveKey = "adaptiveMenu"
-    private var adaptiveOn = UserDefaults.standard.object(forKey: StatusItem.adaptiveKey) as? Bool ?? true
+    private var adaptiveOn = StatusItem.adaptiveAtLaunch(.standard)
+    /// 1.0.0 had it on unless switched off: a Mac set up with that keeps it. Saved at the first launch, since a new Mac is set up later too.
+    static func adaptiveAtLaunch(_ d: UserDefaults) -> Bool {
+        if d.object(forKey: adaptiveKey) == nil { d.set(d.bool(forKey: RunMode.setupKey), forKey: adaptiveKey) }
+        return d.bool(forKey: adaptiveKey)
+    }
     private let onAdaptive: (Bool) -> Void
     private let adaptiveItem = NSMenuItem(title: "Adapt to the open app", action: nil, keyEquivalent: "")
 

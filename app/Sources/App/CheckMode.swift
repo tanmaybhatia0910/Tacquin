@@ -91,6 +91,24 @@ enum CheckMode {
             failed = failed || !ok
             print("\(ok ? "ok" : "FAILED") \(what)")
         }
+        /// Settings in memory: this check writes no preference.
+        final class Memory: UserDefaults {
+            var kept: [String: Any] = [:]
+            override func object(forKey key: String) -> Any? { kept[key] }
+            override func bool(forKey key: String) -> Bool { kept[key] as? Bool ?? false }
+            override func set(_ value: Bool, forKey key: String) { kept[key] = value }
+        }
+        /// "Adapt to the open app" at a launch with these settings, and at the next one, with setup done in between.
+        func adapts(_ kept: [String: Any]) -> [Bool] {
+            let d = Memory()
+            d.kept = kept
+            let first = StatusItem.adaptiveAtLaunch(d)
+            d.kept[RunMode.setupKey] = true
+            return [first, StatusItem.adaptiveAtLaunch(d)]
+        }
+        check(adapts([:]) == [false, false], "a new Mac: Adapt to the open app is off, and stays off once set up")
+        check(adapts([RunMode.setupKey: true]) == [true, true], "set up with 1.0.0 and never switched: stays on")
+        check([true, false].allSatisfy { on in [true, false].allSatisfy { adapts([StatusItem.adaptiveKey: on, RunMode.setupKey: $0]) == [on, on] } }, "switched by hand: kept")
         func all<T: NSView>(_ v: NSView?, _ type: T.Type) -> [T] { (v?.subviews ?? []).flatMap { ($0 as? T).map { [$0] } ?? all($0, type) } }
         let app = "/Applications/Tacquin.app"
 

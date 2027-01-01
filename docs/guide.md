@@ -11,7 +11,7 @@ The [README](../README.md) shows Tacquin in pictures. This is everything in word
 - Screenshot of an area, to the clipboard or the Desktop
 - Back to the previous app, unhide the app Tacquin last hid, reopen the app Tacquin last quit
 - Clipboard history: draw a C while the ring is open (off until you switch it on)
-- A ring that adapts to the open app: its own menus and commands, with nothing to set up
+- A ring that adapts to the open app: its own menus and commands (off until you switch it on)
 - Brightness and volume from the edges of the trackpad, and window swipes (both off until you switch them on)
 - Drop ring: while you drag files, tap three fingers or shake the pointer, and drop them on AirDrop, a folder or an app (off until you switch it on)
 - Shelf: drop files from several places on Shelf in the drop ring, then drag them all out at once, into a folder, a chat or a mail
@@ -30,7 +30,7 @@ Tacquin reads these two settings and never changes them. While one is on, the se
 ## First five minutes
 
 1. Start Tacquin. It lives in the menu bar. The first time, a window takes you through the permission and a first try, one step at a time. Later it comes back only if the permission is missing.
-2. Tap three fingers. A ring opens at the cursor. In most apps it holds that app's own menus. Swipe two fingers towards another ring, then lift, to switch to the others that come with Tacquin: a general one (window places, Dock apps, folders, app, last app, screenshots), your Dock, and window places alone.
+2. Tap three fingers. A ring opens at the cursor: window places, Dock apps, folders, app, last app and screenshots. Swipe two fingers towards another ring, then lift, to switch to the others that come with Tacquin: your Dock, and window places alone. With **Adapt to the open app** switched on in the menu-bar item, the ring holds the open app's own menus instead, and the general one is a swipe away.
 3. Click the region of the trackpad that matches the item, or hold a finger there and lift. An item with a child ring opens it.
 4. To leave: press Escape, or tap three fingers (in a child ring this steps back one level). The ring also closes on its own after 10 seconds without input.
 5. Choose **Edit Menu…** in the menu-bar item to open Tacquin Config and make your own menu: click an item and choose what it does. Every change is saved at once and loads by itself; Undo takes it back.
@@ -45,7 +45,7 @@ To use recent-files rings, choose **Recent files** in the menu-bar item. macOS a
 | Pause / Resume | Turns the ring off and on |
 | Reload menu, Edit Menu… | Loads the menu file again; opens Tacquin Config |
 | Two-finger wheel | On by default (experimental): with the ring open, swipe two fingers towards another ring, then lift |
-| Adapt to the open app | On by default: in an app your menu file has no menu for, the ring shows that app's own menus |
+| Adapt to the open app | Off by default: in an app your menu file has no menu for, the ring shows that app's own menus |
 | Window swipes | Off by default: with the pointer on a window's title bar, swipe two fingers left, right or to a corner to put it there, up to fill the screen, down to put it back |
 | Bottom edge fits the app | Off by default: slide one finger along the bottom edge to switch tabs, or to zoom in apps without tabs, with the app's own menu commands |
 | Edge controls | Off by default: slide one finger up or down the left edge of the trackpad for the brightness, the right edge for the volume |
@@ -73,7 +73,7 @@ Tacquin has no network code and no telemetry, and it never types or pastes for y
 |---|---|
 | Reads: trackpad | Finger positions, also while the ring is closed (to notice the tap) |
 | Reads: input | Mouse clicks, pointer moves and scrolls while the ring is open, and that a key was pressed, which closes the ring. Never which key: Tacquin does not receive what you type in other apps, and does not ask for Input Monitoring. With Drop ring on, also where the pointer goes while you drag, and whether Escape is down while its ring is up |
-| Reads: system | The Dock's app list, installed and running apps, the app and window under the cursor, the menu bar of the app in front (command names, kept in memory only; switch off "Adapt to the open app" and "Bottom edge fits the app" to stop it), three trackpad settings (tap to click and the two above) |
+| Reads: system | The Dock's app list, installed and running apps, the app and window under the cursor, the menu bar of the app in front (only while "Adapt to the open app" or "Bottom edge fits the app" is on; command names, kept in memory only), three trackpad settings (tap to click and the two above) |
 | Reads: files | Your menu file; a Spotlight query for recently used documents, only if enabled; a file you choose to import in Tacquin Config. The ring shows their names, so anyone who can see your screen can read them; the names stay in memory and are never saved or logged, and the files' contents are never read. Of a drag, whether it holds files, so that the ring stays shut then; with Drop ring on, also where those files are, what kind they are and which apps open them. Where the files on the shelf are is kept in memory only, until they are dragged off or Tacquin quits |
 | Reads: clipboard | Only if you switch clipboard history on. Kept in memory only, at most 15 text items for at most 24 hours. A screenshot to the clipboard reads only how often the clipboard changed, never what is on it |
 | Writes: `~/Library/Application Support/Tacquin/` | `menu.json`, `menu.json.bak` and, at each import, a copy of the menus it replaced, `menu.before-import-<date>.json` (Tacquin Config), `menu.lastgood.json`, `recent-probe.pass`, `run.lock`, and run logs in `logs/` (codes and counts; no app or file names, titles, paths or clipboard text) |
